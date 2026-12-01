@@ -69,11 +69,7 @@
     <ID>PropertyName:MDataChangedManager.kt:MDataChangedManager$@Suppress("LocalVariableName") val DATE_FORMAT = GFieldTypes.makeDateFormat()</ID>
     <ID>ReturnCount:CollectionsExt.kt:fun &lt;T&gt; Iterable&lt;T&gt;.overlap: Boolean</ID>
     <ID>ReturnCount:GCalendarDate.kt:GCalendarDate.Companion$@JvmStatic fun isServiceEntirelyRemoved: Boolean</ID>
-    <ID>ReturnCount:GDropOffType.kt:GDropOffType.Companion$fun parse: GDropOffType</ID>
-    <ID>ReturnCount:GPickupType.kt:GPickupType.Companion$fun parse: GPickupType</ID>
-    <ID>ReturnCount:GRoute.kt:GRoute.Companion$@JvmStatic fun mergeRouteColors: String?</ID>
     <ID>ReturnCount:GRoute.kt:GRoute.Companion$@JvmStatic fun mergeRouteLongNames: String?</ID>
-    <ID>ReturnCount:GRoute.kt:GRoute.Companion$@JvmStatic fun mergeRouteSortOrders: Int?</ID>
     <ID>ReturnCount:GRouteType.kt:GRouteType.Companion$@JvmStatic fun isSameType: Boolean</ID>
     <ID>ReturnCount:MDataChangedManager.kt:MDataChangedManager$@Suppress("DiscouragedApi") @JvmStatic fun avoidCalendarDatesDataChanged</ID>
     <ID>ReturnCount:MDataChangedManager.kt:MDataChangedManager$@Suppress("unused") // TODO remove @JvmStatic fun addMissingDateToAvoidDataChanged</ID>
