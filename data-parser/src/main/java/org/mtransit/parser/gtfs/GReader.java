@@ -435,7 +435,8 @@ public class GReader {
 			"America/Winnipeg", TIME_ZONE_UTC_5_FOREVER,
 			"Canada/Central", TIME_ZONE_UTC_5_FOREVER, // Legacy Alias (Pointer)
 			// Canada - ON
-			"America/Rainy_River", TIME_ZONE_UTC_5_FOREVER // (different from the rest of ON)
+			"America/Rainy_River", TIME_ZONE_UTC_5_FOREVER, // (different from the rest of ON)
+			"Canada/Eastern", "America/Toronto"  // Legacy Alias (Pointer)
 	);
 
 	private static void processAgency(GAgencyTools agencyTools, GSpec gSpec, HashMap<String, String> line) {
