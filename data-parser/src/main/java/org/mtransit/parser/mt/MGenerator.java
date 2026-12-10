@@ -235,11 +235,11 @@ public class MGenerator {
 	private static final String GTFS_FREQUENCY = "gtfs_frequency";
 	private static final String GTFS_FREQUENCY_ROUTE = GTFS_FREQUENCY + "_route_"; // file
 	private static final String GTFS_RDS = "gtfs_rts"; // do not change to avoid breaking compat w/ old modules
-	private static final String GTFS_RDS_ROUTES = GTFS_RDS + "_routes"; // DB
-	private static final String GTFS_RDS_DIRECTIONS = GTFS_RDS + "_trips"; // do not change to avoid breaking compat w/ old modules // DB
-	private static final String GTFS_RDS_DIRECTION_STOPS = GTFS_RDS + "_trip_stops"; // do not change to avoid breaking compat w/ old modules // DB
-	private static final String GTFS_RDS_TRIPS = GTFS_RDS + "_paths"; // do not change to avoid breaking compat w/ old modules // DB
-	private static final String GTFS_RDS_STOPS = GTFS_RDS + "_stops"; // DB
+	public static final String GTFS_RDS_ROUTES = GTFS_RDS + "_routes"; // DB
+	public static final String GTFS_RDS_DIRECTIONS = GTFS_RDS + "_trips"; // do not change to avoid breaking compat w/ old modules // DB
+	public static final String GTFS_RDS_DIRECTION_STOPS = GTFS_RDS + "_trip_stops"; // do not change to avoid breaking compat w/ old modules // DB
+	public static final String GTFS_RDS_TRIPS = GTFS_RDS + "_paths"; // do not change to avoid breaking compat w/ old modules // DB
+	public static final String GTFS_RDS_STOPS = GTFS_RDS + "_stops"; // DB
 
 	private static final int FILE_WRITER_LOG = 10;
 
@@ -283,6 +283,7 @@ public class MGenerator {
 			}
 		}
 		MTLog.log("Writing MT files (%s)...", rawDirF.toURI());
+		GtfsStaticBundleWriter.delete(rawDirF, fileBase);
 		String dbFilePath = rawDir + "/" + GTFSCommons.getDBFileName(fileBase);
 		Connection dbConnection;
 		if (deleteAll || !FeatureFlags.F_PRE_FILLED_DB) {
@@ -326,6 +327,9 @@ public class MGenerator {
 			);
 			MStoreListingGenerator.dumpStoreReleaseNotes(rawDirF, fileBase, minMaxDates.first, minMaxDates.second);
 			bumpDBVersion(rawDirF, fileBase, gtfsDir);
+			if (FeatureFlags.F_GENERATE_GTFS_STATIC_DB) {
+				GtfsStaticBundleWriter.write(rawDirF, fileBase, mSpec, inputUrl);
+			}
 		}
 		MTLog.log("Writing files (%s)... DONE in %s.",
 				rawDirF.toURI(),
