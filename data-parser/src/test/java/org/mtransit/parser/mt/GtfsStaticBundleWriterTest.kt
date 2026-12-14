@@ -39,86 +39,101 @@ class GtfsStaticBundleWriterTest {
                 )
             }
             writeFixtureFiles(rawDir)
-            val spec = MSpec(
-                agencies = emptyList(),
-                stops = emptyList(),
-                routes = emptyList(),
-                directions = emptyList(),
-                directionStops = emptyList(),
-                trips = emptyList(),
-                serviceDates = emptyList(),
-                routeFrequencies = TreeMap(),
-                firstTimestamp = 1_000L,
-                lastTimestamp = 2_000L,
-            )
 
             val manifest = GtfsStaticBundleWriter.write(
                 rawDir,
                 dataDir,
                 legacyDataDir,
                 "current_",
-                spec,
+                createEmptySpec(),
                 "https://example/gtfs.zip",
             )
             val dbFile = File(rawDir, GTFSCommons.getStaticDBFileName("current_"))
             val manifestFile = File(rawDir, GTFSCommons.getStaticDBManifestFileName("current_"))
 
-            assertTrue(dbFile.isFile)
-            assertTrue(manifestFile.isFile)
-            assertEquals(
-                setOf(dbFile.name, manifestFile.name, "keep.raw"),
-                rawDir.listFiles().orEmpty().mapTo(mutableSetOf()) { it.name },
-            )
-            assertEquals(
-                fixtureLegacyFileNames() + setOf("keep.txt", "gtfs_schedule_stop_998"),
-                dataDir.listFiles().orEmpty().mapTo(mutableSetOf()) { it.name },
-            )
-            assertEquals(
-                setOf("keep-old.txt"),
-                legacyDataDir.listFiles().orEmpty().mapTo(mutableSetOf()) { it.name },
-            )
-            assertEquals(dbFile.length(), manifest.byteLength)
-            assertEquals(manifest, Json.decodeFromString<GTFSStaticBundleManifest>(manifestFile.readText()))
-            assertEquals(1L, manifest.tableCounts[GTFSCommons.T_ROUTE])
-            assertEquals(1L, manifest.tableCounts[GTFSCommons.T_SCHEDULE_STOP])
-            assertEquals(1L, manifest.tableCounts[GTFSCommons.T_FREQUENCY_ROUTE])
-            assertEquals(
-                "SQLite format 3\u0000",
-                dbFile.inputStream().use { it.readNBytes(16).toString(Charsets.ISO_8859_1) },
-            )
-
-            DriverManager.getConnection("jdbc:sqlite:${dbFile.absolutePath}").use { connection ->
-                connection.createStatement().use { statement ->
-                    statement.executeQuery("PRAGMA integrity_check").use { cursor ->
-                        assertTrue(cursor.next())
-                        assertEquals("ok", cursor.getString(1))
-                    }
-                    statement.executeQuery("PRAGMA journal_mode").use { cursor ->
-                        assertTrue(cursor.next())
-                        assertEquals("delete", cursor.getString(1))
-                    }
-                    statement.executeQuery(
-                        "SELECT ${GTFSCommons.T_ROUTE_K_LONG_NAME} FROM ${GTFSCommons.T_ROUTE}"
-                    ).use { cursor ->
-                        assertTrue(cursor.next())
-                        assertEquals("Farmer's, Local", cursor.getString(1))
-                    }
-                    statement.executeQuery(
-                        "SELECT ${GTFSCommons.T_SCHEDULE_STOP_K_ENCODING}," +
-                            "${GTFSCommons.T_SCHEDULE_STOP_K_PAYLOAD} " +
-                            "FROM ${GTFSCommons.T_SCHEDULE_STOP} WHERE ${GTFSCommons.T_SCHEDULE_STOP_K_ID}=123"
-                    ).use { cursor ->
-                        assertTrue(cursor.next())
-                        assertEquals(GTFSCommons.PAYLOAD_ENCODING_DEFLATE, cursor.getInt(1))
-                        assertArrayEquals(
-                            STOP_PAYLOAD,
-                            InflaterInputStream(cursor.getBytes(2).inputStream()).readAllBytes(),
-                        )
-                    }
-                }
-            }
+            assertOutputDirectoriesAndManifest(rawDir, dataDir, legacyDataDir, dbFile, manifestFile, manifest)
+            assertDatabaseContents(dbFile)
         } finally {
             root.deleteRecursively()
+        }
+    }
+
+    private fun createEmptySpec() = MSpec(
+        agencies = emptyList(),
+        stops = emptyList(),
+        routes = emptyList(),
+        directions = emptyList(),
+        directionStops = emptyList(),
+        trips = emptyList(),
+        serviceDates = emptyList(),
+        routeFrequencies = TreeMap(),
+        firstTimestamp = 1_000L,
+        lastTimestamp = 2_000L,
+    )
+
+    private fun assertOutputDirectoriesAndManifest(
+        rawDir: File,
+        dataDir: File,
+        legacyDataDir: File,
+        dbFile: File,
+        manifestFile: File,
+        manifest: GTFSStaticBundleManifest,
+    ) {
+        assertTrue(dbFile.isFile)
+        assertTrue(manifestFile.isFile)
+        assertEquals(
+            setOf(dbFile.name, manifestFile.name, "keep.raw"),
+            rawDir.listFiles().orEmpty().mapTo(mutableSetOf()) { it.name },
+        )
+        assertEquals(
+            fixtureLegacyFileNames() + setOf("keep.txt", "gtfs_schedule_stop_998"),
+            dataDir.listFiles().orEmpty().mapTo(mutableSetOf()) { it.name },
+        )
+        assertEquals(
+            setOf("keep-old.txt"),
+            legacyDataDir.listFiles().orEmpty().mapTo(mutableSetOf()) { it.name },
+        )
+        assertEquals(dbFile.length(), manifest.byteLength)
+        assertEquals(manifest, Json.decodeFromString<GTFSStaticBundleManifest>(manifestFile.readText()))
+        assertEquals(1L, manifest.tableCounts[GTFSCommons.T_ROUTE])
+        assertEquals(1L, manifest.tableCounts[GTFSCommons.T_SCHEDULE_STOP])
+        assertEquals(1L, manifest.tableCounts[GTFSCommons.T_FREQUENCY_ROUTE])
+        assertEquals(
+            "SQLite format 3\u0000",
+            dbFile.inputStream().use { it.readNBytes(16).toString(Charsets.ISO_8859_1) },
+        )
+    }
+
+    private fun assertDatabaseContents(dbFile: File) {
+        DriverManager.getConnection("jdbc:sqlite:${dbFile.absolutePath}").use { connection ->
+            connection.createStatement().use { statement ->
+                statement.executeQuery("PRAGMA integrity_check").use { cursor ->
+                    assertTrue(cursor.next())
+                    assertEquals("ok", cursor.getString(1))
+                }
+                statement.executeQuery("PRAGMA journal_mode").use { cursor ->
+                    assertTrue(cursor.next())
+                    assertEquals("delete", cursor.getString(1))
+                }
+                statement.executeQuery(
+                    "SELECT ${GTFSCommons.T_ROUTE_K_LONG_NAME} FROM ${GTFSCommons.T_ROUTE}"
+                ).use { cursor ->
+                    assertTrue(cursor.next())
+                    assertEquals("Farmer's, Local", cursor.getString(1))
+                }
+                statement.executeQuery(
+                    "SELECT ${GTFSCommons.T_SCHEDULE_STOP_K_ENCODING}," +
+                        "${GTFSCommons.T_SCHEDULE_STOP_K_PAYLOAD} " +
+                        "FROM ${GTFSCommons.T_SCHEDULE_STOP} WHERE ${GTFSCommons.T_SCHEDULE_STOP_K_ID}=123"
+                ).use { cursor ->
+                    assertTrue(cursor.next())
+                    assertEquals(GTFSCommons.PAYLOAD_ENCODING_DEFLATE, cursor.getInt(1))
+                    assertArrayEquals(
+                        STOP_PAYLOAD,
+                        InflaterInputStream(cursor.getBytes(2).inputStream()).readAllBytes(),
+                    )
+                }
+            }
         }
     }
 
