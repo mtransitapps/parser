@@ -1,6 +1,5 @@
 package org.mtransit.parser.mt
 
-import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -9,7 +8,6 @@ import org.junit.Test
 import org.mtransit.commons.GTFSCommons
 import org.mtransit.commons.GTFSStaticBundleManifest
 import org.mtransit.parser.mt.data.MSpec
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
 import java.sql.DriverManager
