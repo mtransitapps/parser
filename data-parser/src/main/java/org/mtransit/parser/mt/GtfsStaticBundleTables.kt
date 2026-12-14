@@ -128,6 +128,12 @@ private fun Connection.insertOptionalRelationalTables(
                 if (FeatureFlags.F_EXPORT_TRIP_ID_INTS) ColumnType.INT else ColumnType.TEXT,
             ),
             counts = counts,
+            columnNames = listOf(
+                GTFSCommons.T_TRIP_K_ROUTE_ID,
+                GTFSCommons.T_TRIP_K_DIRECTION_ID,
+                GTFSCommons.T_TRIP_K_SERVICE_ID_OR_INT,
+                GTFSCommons.T_TRIP_K_TRIP_ID_OR_INT,
+            ),
         )
     }
     if (FeatureFlags.F_EXPORT_SERVICE_ID_INTS) {
@@ -191,6 +197,7 @@ private fun Connection.insertFlattenedSqlFile(
     sameColumns: List<ColumnType>,
     repeatedColumns: List<ColumnType>,
     counts: SortedMap<String, Long>,
+    columnNames: List<String>? = null,
 ) {
     if (!file.exists()) {
         counts[table] = 0L
@@ -198,7 +205,7 @@ private fun Connection.insertFlattenedSqlFile(
     }
     val columns = sameColumns + repeatedColumns
     var count = 0L
-    prepareInsert(table, columns.size).use { statement ->
+    prepareInsert(table, columns.size, columnNames).use { statement ->
         file.forEachLine { line ->
             val values = line.splitSqlValues()
             require(values.size >= columns.size && (values.size - sameColumns.size) % repeatedColumns.size == 0) {

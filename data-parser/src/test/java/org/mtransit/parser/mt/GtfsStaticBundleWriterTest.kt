@@ -133,6 +133,36 @@ class GtfsStaticBundleWriterTest {
                         InflaterInputStream(cursor.getBytes(2).inputStream()).readAllBytes(),
                     )
                 }
+                statement.executeQuery(
+                    "SELECT ${GTFSCommons.T_TRIP_K_ROUTE_ID}," +
+                        "${GTFSCommons.T_TRIP_K_DIRECTION_ID}," +
+                        "${GTFSCommons.T_TRIP_K_SERVICE_ID_OR_INT}," +
+                        "${GTFSCommons.T_TRIP_K_TRIP_ID_OR_INT} " +
+                        "FROM ${GTFSCommons.T_TRIP} ORDER BY ${GTFSCommons.T_TRIP_K_TRIP_ID_OR_INT}"
+                ).use { cursor ->
+                    assertTrue(cursor.next())
+                    assertEquals(1L, cursor.getLong(1))
+                    assertEquals(100L, cursor.getLong(2))
+                    assertEquals("SERVICE", cursor.getString(3))
+                    assertEquals(10, cursor.getInt(4))
+                    assertTrue(cursor.next())
+                    assertEquals(11, cursor.getInt(4))
+                }
+                statement.executeQuery(
+                    "SELECT ${GTFSCommons.T_TRIP_IDS}.${GTFSCommons.T_TRIP_IDS_K_ID} " +
+                        "FROM ${GTFSCommons.T_TRIP} " +
+                        "JOIN ${GTFSCommons.T_TRIP_IDS} ON " +
+                        "${GTFSCommons.T_TRIP}.${GTFSCommons.T_TRIP_K_TRIP_ID_OR_INT}=" +
+                        "${GTFSCommons.T_TRIP_IDS}.${GTFSCommons.T_TRIP_IDS_K_ID_INT} " +
+                        "WHERE ${GTFSCommons.T_TRIP}.${GTFSCommons.T_TRIP_K_ROUTE_ID}=1 " +
+                        "AND ${GTFSCommons.T_TRIP}.${GTFSCommons.T_TRIP_K_DIRECTION_ID}=100 " +
+                        "ORDER BY ${GTFSCommons.T_TRIP_IDS}.${GTFSCommons.T_TRIP_IDS_K_ID_INT}"
+                ).use { cursor ->
+                    assertTrue(cursor.next())
+                    assertEquals("TRIP-10", cursor.getString(1))
+                    assertTrue(cursor.next())
+                    assertEquals("TRIP-11", cursor.getString(1))
+                }
             }
         }
     }
