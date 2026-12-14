@@ -44,7 +44,8 @@ object GtfsStaticBundleWriter {
     @JvmStatic
     fun write(
         rawDir: File,
-        dataRawDir: File,
+        dataDir: File,
+        legacyDataDir: File,
         fileBase: String,
         mSpec: MSpec,
         inputUrl: String?,
@@ -99,7 +100,7 @@ object GtfsStaticBundleWriter {
             sqliteVersion = sqliteVersion,
         )
         Files.writeString(manifestFile.toPath(), json.encodeToString(manifest))
-        moveLegacyRawFiles(rawDir, dataRawDir, fileBase)
+        moveLegacyRawFiles(rawDir, dataDir, legacyDataDir, fileBase)
         MTLog.log(
             "Wrote GTFS static DB '%s' (%d bytes, %d raw payload bytes, %d stored payload bytes).",
             dbFile,
@@ -111,36 +112,65 @@ object GtfsStaticBundleWriter {
     }
 
     @JvmStatic
-    fun deleteLegacyData(dataRawDir: File, fileBase: String) {
-        dataRawDir.listFiles()
+    fun deleteLegacyData(dataDir: File) {
+        dataDir.listFiles()
             .orEmpty()
-            .filter { isLegacyRawFile(it, fileBase) }
+            .filter { isLegacyRawFile(it, dataFileBase = "") }
             .forEach { file ->
                 check(file.delete()) { "Cannot delete legacy GTFS data file '$file'" }
             }
     }
 
-    private fun moveLegacyRawFiles(rawDir: File, dataRawDir: File, fileBase: String) {
+    @JvmStatic
+    fun deleteLegacyPrefixedData(dataDir: File, fileBase: String) {
+        dataDir.listFiles()
+            .orEmpty()
+            .filter { isLegacyRawFile(it, fileBase) }
+            .forEach { file ->
+                check(file.delete()) { "Cannot delete prefixed GTFS data file '$file'" }
+            }
+        dataDir.delete()
+    }
+
+    private fun moveLegacyRawFiles(
+        rawDir: File,
+        dataDir: File,
+        legacyDataDir: File,
+        fileBase: String,
+    ) {
         val legacyFiles = rawDir.listFiles()
             .orEmpty()
             .filter { isLegacyRawFile(it, fileBase) }
-        if (legacyFiles.isEmpty()) return
-        dataRawDir.mkdirs()
-        check(dataRawDir.isDirectory) { "Cannot create legacy GTFS data directory '$dataRawDir'" }
-        deleteLegacyData(dataRawDir, fileBase)
+        dataDir.mkdirs()
+        check(dataDir.isDirectory) { "Cannot create legacy GTFS data directory '$dataDir'" }
+        deleteLegacyData(dataDir)
+        legacyDataDir.listFiles()
+            .orEmpty()
+            .filter { isLegacyRawFile(it, fileBase) }
+            .forEach { file ->
+                Files.move(
+                    file.toPath(),
+                    File(dataDir, file.name.removePrefix(fileBase)).toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+            }
+        legacyDataDir.delete()
         legacyFiles.forEach { file ->
             Files.move(
                 file.toPath(),
-                File(dataRawDir, file.name).toPath(),
+                File(dataDir, file.name.removePrefix(fileBase)).toPath(),
                 StandardCopyOption.REPLACE_EXISTING,
             )
         }
     }
 
-    private fun isLegacyRawFile(file: File, fileBase: String): Boolean {
-        val exactNames = LEGACY_RAW_FILE_NAMES.mapTo(mutableSetOf()) { "$fileBase$it" }
-        val scheduleStopPrefix = "$fileBase$LEGACY_SCHEDULE_STOP_PREFIX"
-        val frequencyRoutePrefix = "$fileBase$LEGACY_FREQUENCY_ROUTE_PREFIX"
+    private fun isLegacyRawFile(
+        file: File,
+        dataFileBase: String,
+    ): Boolean {
+        val exactNames = LEGACY_RAW_FILE_NAMES.mapTo(mutableSetOf()) { "$dataFileBase$it" }
+        val scheduleStopPrefix = "$dataFileBase$LEGACY_SCHEDULE_STOP_PREFIX"
+        val frequencyRoutePrefix = "$dataFileBase$LEGACY_FREQUENCY_ROUTE_PREFIX"
         return file.isFile &&
             (
                 file.name in exactNames ||

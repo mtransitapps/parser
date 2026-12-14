@@ -24,7 +24,8 @@ class GtfsStaticBundleStmSmokeTest {
             val mainDir = File(root, "app/src/main")
             val rawSource = File(source, "app-android/src/main/res-current/raw")
             val rawDir = File(mainDir, "res-current/raw")
-            val dataRawDir = File(root, "app/data/res-current/raw")
+            val dataDir = File(root, "data/current")
+            val legacyDataDir = File(root, "app/data/res-current/raw")
             assertTrue(rawSource.isDirectory)
             val sourceStopFileCount = rawSource.listFiles()
                 .orEmpty()
@@ -49,7 +50,7 @@ class GtfsStaticBundleStmSmokeTest {
                 lastTimestamp = 1_800_000_000_000L,
             )
 
-            val manifest = GtfsStaticBundleWriter.write(rawDir, dataRawDir, "current_", spec, null)
+            val manifest = GtfsStaticBundleWriter.write(rawDir, dataDir, legacyDataDir, "current_", spec, null)
             val dbFile = File(rawDir, GTFSCommons.getStaticDBFileName("current_"))
 
             assertEquals(manifest.byteLength, dbFile.length())

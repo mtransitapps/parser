@@ -272,9 +272,12 @@ public class MGenerator {
 		if (!rawDirF.exists()) {
 			FileUtils.mkdir(rawDirF);
 		}
-		String dataDir = rootDir + "data" + "/" + resDirName;
-		final File dataDirF = new File(dataDir);
-		final File dataRawDirF = new File(dataDirF, RAW);
+		final String dataGeneration = fileBase.endsWith("_")
+				? fileBase.substring(0, fileBase.length() - 1)
+				: fileBase;
+		final File repositoryDirF = new File(rootDir).getParentFile();
+		final File dataDirF = new File(repositoryDirF, "data/" + dataGeneration);
+		final File legacyDataDirF = new File(rootDir, "data/" + resDirName + "/" + RAW);
 		if (FeatureFlags.F_PRE_FILLED_DB) {
 			if (!dataDirF.getParentFile().exists()) {
 				FileUtils.mkdir(dataDirF.getParentFile());
@@ -286,7 +289,8 @@ public class MGenerator {
 		MTLog.log("Writing MT files (%s)...", rawDirF.toURI());
 		GtfsStaticBundleWriter.delete(rawDirF, fileBase);
 		if (deleteAll) {
-			GtfsStaticBundleWriter.deleteLegacyData(dataRawDirF, fileBase);
+			GtfsStaticBundleWriter.deleteLegacyData(dataDirF);
+			GtfsStaticBundleWriter.deleteLegacyPrefixedData(legacyDataDirF, fileBase);
 		}
 		String dbFilePath = rawDir + "/" + GTFSCommons.getDBFileName(fileBase);
 		Connection dbConnection;
@@ -332,7 +336,7 @@ public class MGenerator {
 			MStoreListingGenerator.dumpStoreReleaseNotes(rawDirF, fileBase, minMaxDates.first, minMaxDates.second);
 			bumpDBVersion(rawDirF, fileBase, gtfsDir);
 			if (FeatureFlags.F_GENERATE_GTFS_STATIC_DB) {
-				GtfsStaticBundleWriter.write(rawDirF, dataRawDirF, fileBase, mSpec, inputUrl);
+				GtfsStaticBundleWriter.write(rawDirF, dataDirF, legacyDataDirF, fileBase, mSpec, inputUrl);
 			}
 		}
 		MTLog.log("Writing files (%s)... DONE in %s.",

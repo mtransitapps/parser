@@ -22,10 +22,15 @@ class GtfsStaticBundleWriterTest {
         try {
             val mainDir = File(root, "app/src/main")
             val rawDir = File(mainDir, "res-current/raw").apply { mkdirs() }
-            val dataRawDir = File(root, "app/data/res-current/raw").apply {
+            val dataDir = File(root, "data/current").apply {
                 mkdirs()
-                resolve("current_gtfs_schedule_stop_999").writeText("stale")
+                resolve("gtfs_schedule_stop_999").writeText("stale")
                 resolve("keep.txt").writeText("keep")
+            }
+            val legacyDataDir = File(root, "app/data/res-current/raw").apply {
+                mkdirs()
+                resolve("current_gtfs_schedule_stop_998").writeText("old")
+                resolve("keep-old.txt").writeText("keep")
             }
             File(mainDir, "res/values").apply {
                 mkdirs()
@@ -49,7 +54,8 @@ class GtfsStaticBundleWriterTest {
 
             val manifest = GtfsStaticBundleWriter.write(
                 rawDir,
-                dataRawDir,
+                dataDir,
+                legacyDataDir,
                 "current_",
                 spec,
                 "https://example/gtfs.zip",
@@ -64,8 +70,12 @@ class GtfsStaticBundleWriterTest {
                 rawDir.listFiles().orEmpty().mapTo(mutableSetOf()) { it.name },
             )
             assertEquals(
-                fixtureLegacyFileNames() + "keep.txt",
-                dataRawDir.listFiles().orEmpty().mapTo(mutableSetOf()) { it.name },
+                fixtureLegacyFileNames() + setOf("keep.txt", "gtfs_schedule_stop_998"),
+                dataDir.listFiles().orEmpty().mapTo(mutableSetOf()) { it.name },
+            )
+            assertEquals(
+                setOf("keep-old.txt"),
+                legacyDataDir.listFiles().orEmpty().mapTo(mutableSetOf()) { it.name },
             )
             assertEquals(dbFile.length(), manifest.byteLength)
             assertEquals(manifest, Json.decodeFromString<GTFSStaticBundleManifest>(manifestFile.readText()))
@@ -133,16 +143,16 @@ class GtfsStaticBundleWriterTest {
     }
 
     private fun fixtureLegacyFileNames() = setOf(
-        "current_${MGenerator.GTFS_STRINGS}",
-        "current_${MGenerator.GTFS_RDS_ROUTES}",
-        "current_${MGenerator.GTFS_RDS_DIRECTIONS}",
-        "current_${MGenerator.GTFS_RDS_STOPS}",
-        "current_${MGenerator.GTFS_RDS_DIRECTION_STOPS}",
-        "current_${MGenerator.GTFS_RDS_TRIPS}",
-        "current_${MGenerator.GTFS_SCHEDULE_TRIP_IDS}",
-        "current_${MGenerator.GTFS_SCHEDULE_SERVICE_DATES}",
-        "current_gtfs_schedule_stop_123",
-        "current_gtfs_frequency_route_1",
+        MGenerator.GTFS_STRINGS,
+        MGenerator.GTFS_RDS_ROUTES,
+        MGenerator.GTFS_RDS_DIRECTIONS,
+        MGenerator.GTFS_RDS_STOPS,
+        MGenerator.GTFS_RDS_DIRECTION_STOPS,
+        MGenerator.GTFS_RDS_TRIPS,
+        MGenerator.GTFS_SCHEDULE_TRIP_IDS,
+        MGenerator.GTFS_SCHEDULE_SERVICE_DATES,
+        "gtfs_schedule_stop_123",
+        "gtfs_frequency_route_1",
     )
 
     companion object {
