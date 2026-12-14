@@ -22,6 +22,11 @@ class GtfsStaticBundleWriterTest {
         try {
             val mainDir = File(root, "app/src/main")
             val rawDir = File(mainDir, "res-current/raw").apply { mkdirs() }
+            val dataRawDir = File(root, "app/data/res-current/raw").apply {
+                mkdirs()
+                resolve("current_gtfs_schedule_stop_999").writeText("stale")
+                resolve("keep.txt").writeText("keep")
+            }
             File(mainDir, "res/values").apply {
                 mkdirs()
                 File(this, "gtfs_rts_values.xml").writeText(
@@ -42,7 +47,13 @@ class GtfsStaticBundleWriterTest {
                 lastTimestamp = 2_000L,
             )
 
-            val manifest = GtfsStaticBundleWriter.write(rawDir, "current_", spec, "https://example/gtfs.zip")
+            val manifest = GtfsStaticBundleWriter.write(
+                rawDir,
+                dataRawDir,
+                "current_",
+                spec,
+                "https://example/gtfs.zip",
+            )
             val dbFile = File(rawDir, GTFSCommons.getStaticDBFileName("current_"))
             val manifestFile = File(rawDir, GTFSCommons.getStaticDBManifestFileName("current_"))
 
@@ -51,6 +62,10 @@ class GtfsStaticBundleWriterTest {
             assertEquals(
                 setOf(dbFile.name, manifestFile.name, "keep.raw"),
                 rawDir.listFiles().orEmpty().mapTo(mutableSetOf()) { it.name },
+            )
+            assertEquals(
+                fixtureLegacyFileNames() + "keep.txt",
+                dataRawDir.listFiles().orEmpty().mapTo(mutableSetOf()) { it.name },
             )
             assertEquals(dbFile.length(), manifest.byteLength)
             assertEquals(manifest, Json.decodeFromString<GTFSStaticBundleManifest>(manifestFile.readText()))
@@ -116,6 +131,19 @@ class GtfsStaticBundleWriterTest {
         rawDir.resolve("current_gtfs_schedule_stop_123").writeBytes(STOP_PAYLOAD)
         rawDir.resolve("current_gtfs_frequency_route_1").writeBytes(FREQUENCY_PAYLOAD)
     }
+
+    private fun fixtureLegacyFileNames() = setOf(
+        "current_${MGenerator.GTFS_STRINGS}",
+        "current_${MGenerator.GTFS_RDS_ROUTES}",
+        "current_${MGenerator.GTFS_RDS_DIRECTIONS}",
+        "current_${MGenerator.GTFS_RDS_STOPS}",
+        "current_${MGenerator.GTFS_RDS_DIRECTION_STOPS}",
+        "current_${MGenerator.GTFS_RDS_TRIPS}",
+        "current_${MGenerator.GTFS_SCHEDULE_TRIP_IDS}",
+        "current_${MGenerator.GTFS_SCHEDULE_SERVICE_DATES}",
+        "current_gtfs_schedule_stop_123",
+        "current_gtfs_frequency_route_1",
+    )
 
     companion object {
         private val STOP_PAYLOAD = (
