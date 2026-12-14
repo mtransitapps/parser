@@ -48,6 +48,10 @@ class GtfsStaticBundleWriterTest {
 
             assertTrue(dbFile.isFile)
             assertTrue(manifestFile.isFile)
+            assertEquals(
+                setOf(dbFile.name, manifestFile.name, "keep.raw"),
+                rawDir.listFiles().orEmpty().mapTo(mutableSetOf()) { it.name },
+            )
             assertEquals(dbFile.length(), manifest.byteLength)
             assertEquals(manifest, Json.decodeFromString<GTFSStaticBundleManifest>(manifestFile.readText()))
             assertEquals(1L, manifest.tableCounts[GTFSCommons.T_ROUTE])
@@ -94,6 +98,7 @@ class GtfsStaticBundleWriterTest {
     }
 
     private fun writeFixtureFiles(rawDir: File) {
+        rawDir.resolve("keep.raw").writeText("keep")
         rawDir.resolve("current_${MGenerator.GTFS_STRINGS}").writeText("1,'Terminus'\n")
         rawDir.resolve("current_${MGenerator.GTFS_RDS_ROUTES}").writeText("1,'1','Farmer''s, Local','FFFFFF',10,3\n")
         rawDir.resolve("current_${MGenerator.GTFS_RDS_DIRECTIONS}").writeText("100,0,'1',1\n")

@@ -17,6 +17,21 @@ private val json = Json {
     explicitNulls = true
     prettyPrint = true
 }
+
+private val LEGACY_RAW_FILE_NAMES = setOf(
+    MGenerator.GTFS_STRINGS,
+    MGenerator.GTFS_RDS_ROUTES,
+    MGenerator.GTFS_RDS_DIRECTIONS,
+    MGenerator.GTFS_RDS_STOPS,
+    MGenerator.GTFS_RDS_DIRECTION_STOPS,
+    MGenerator.GTFS_RDS_TRIPS,
+    MGenerator.GTFS_SCHEDULE_SERVICE_DATES,
+    MGenerator.GTFS_SCHEDULE_SERVICE_IDS,
+    MGenerator.GTFS_SCHEDULE_TRIP_IDS,
+)
+private const val LEGACY_SCHEDULE_STOP_PREFIX = "gtfs_schedule_stop_"
+private const val LEGACY_FREQUENCY_ROUTE_PREFIX = "gtfs_frequency_route_"
+
 object GtfsStaticBundleWriter {
 
     @JvmStatic
@@ -77,6 +92,7 @@ object GtfsStaticBundleWriter {
             sqliteVersion = sqliteVersion,
         )
         Files.writeString(manifestFile.toPath(), json.encodeToString(manifest))
+        deleteLegacyRawFiles(rawDir, fileBase)
         MTLog.log(
             "Wrote GTFS static DB '%s' (%d bytes, %d raw payload bytes, %d stored payload bytes).",
             dbFile,
@@ -85,5 +101,24 @@ object GtfsStaticBundleWriter {
             storedPayloadBytes,
         )
         return manifest
+    }
+
+    private fun deleteLegacyRawFiles(rawDir: File, fileBase: String) {
+        val exactNames = LEGACY_RAW_FILE_NAMES.mapTo(mutableSetOf()) { "$fileBase$it" }
+        val scheduleStopPrefix = "$fileBase$LEGACY_SCHEDULE_STOP_PREFIX"
+        val frequencyRoutePrefix = "$fileBase$LEGACY_FREQUENCY_ROUTE_PREFIX"
+        rawDir.listFiles()
+            .orEmpty()
+            .filter { file ->
+                file.isFile &&
+                    (
+                        file.name in exactNames ||
+                            file.name.startsWith(scheduleStopPrefix) ||
+                            file.name.startsWith(frequencyRoutePrefix)
+                        )
+            }
+            .forEach { file ->
+                check(file.delete()) { "Cannot delete legacy GTFS raw resource '$file' after static DB generation" }
+            }
     }
 }
