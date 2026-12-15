@@ -115,11 +115,10 @@ private fun Connection.insertPayloadFiles(
                     ?: throw MTLog.Fatal("Invalid GTFS payload resource name '${file.name}'!")
                 val raw = file.readBytes()
                 val compressed = raw.deflate()
-                val payload = if (compressed.size < raw.size) compressed else raw
-                val encoding = if (payload === compressed) {
-                    GTFSCommons.PAYLOAD_ENCODING_DEFLATE
+                val (payload, encoding) = if (compressed.size < raw.size) {
+                    compressed to GTFSCommons.PAYLOAD_ENCODING_DEFLATE
                 } else {
-                    GTFSCommons.PAYLOAD_ENCODING_RAW
+                    raw to GTFSCommons.PAYLOAD_ENCODING_RAW
                 }
                 statement.setLong(1, id)
                 statement.setInt(2, encoding)
@@ -186,9 +185,20 @@ internal fun readDbVersion(rawDir: File): Int {
     return match.groupValues[1].toInt()
 }
 
-internal fun File.sha256(): String = MessageDigest.getInstance("SHA-256")
-    .digest(Files.readAllBytes(toPath()))
-    .joinToString("") { "%02x".format(Locale.ROOT, it) }
+private const val SHA_256 = "SHA-256"
+private const val BUFFER_SIZE = 32 * 1024 // 32 KB
+
+internal fun File.sha256(): String {
+    val digest = MessageDigest.getInstance(SHA_256)
+    inputStream().buffered(BUFFER_SIZE).use { input ->
+        val buffer = ByteArray(BUFFER_SIZE)
+        var bytesRead: Int
+        while (input.read(buffer).also { bytesRead = it } != -1) {
+            digest.update(buffer, 0, bytesRead)
+        }
+    }
+    return digest.digest().toHexString()
+}
 
 private data class PayloadStats(
     val count: Long,

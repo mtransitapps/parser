@@ -34,11 +34,17 @@ internal fun PreparedStatement.bind(
 }
 
 internal fun loadStrings(file: File): Map<Int, String> {
-    if (!file.exists()) return emptyMap()
-    return file.readLines().associate { line ->
-        val values = line.splitSqlValues()
-        require(values.size == 2) { "Invalid strings row in '$file': $line" }
-        values[0].toInt() to ColumnType.decodeText(values[1])
+    if (!file.isFile) return emptyMap()
+    return buildMap {
+        file.forEachLine { line ->
+            if (line.isBlank()) return@forEachLine
+            val values = line.splitSqlValues()
+            require(values.size == 2) { "Invalid strings row in '$file': $line" }
+            val id = requireNotNull(values[0].toIntOrNull()) {
+                "Invalid string ID '${values[0]}' in '$file': $line"
+            }
+            put(id, ColumnType.decodeText(values[1]))
+        }
     }
 }
 
