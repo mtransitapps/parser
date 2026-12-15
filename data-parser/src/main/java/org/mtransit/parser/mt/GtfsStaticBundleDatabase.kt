@@ -133,11 +133,18 @@ private fun Connection.insertPayloadFiles(
     return PayloadStats(count, rawBytes, storedBytes)
 }
 
-private fun ByteArray.deflate(): ByteArray = ByteArrayOutputStream().use { output ->
-    DeflaterOutputStream(output, Deflater(Deflater.BEST_COMPRESSION)).use { deflater ->
-        deflater.write(this)
+private fun ByteArray.deflate(): ByteArray {
+    val deflater = Deflater(Deflater.BEST_COMPRESSION)
+    try {
+        return ByteArrayOutputStream().use { output ->
+            DeflaterOutputStream(output, deflater).use { deflaterStream ->
+                deflaterStream.write(this)
+            }
+            output.toByteArray()
+        }
+    } finally {
+        deflater.end()
     }
-    output.toByteArray()
 }
 
 internal fun validateDb(

@@ -27,11 +27,6 @@ class GtfsStaticBundleWriterTest {
                 resolve("gtfs_schedule_stop_999").writeText("stale")
                 resolve("keep.txt").writeText("keep")
             }
-            val legacyDataDir = File(root, "app/data/res-current/raw").apply {
-                mkdirs()
-                resolve("current_gtfs_schedule_stop_998").writeText("old")
-                resolve("keep-old.txt").writeText("keep")
-            }
             File(mainDir, "res/values").apply {
                 mkdirs()
                 File(this, "gtfs_rts_values.xml").writeText(
@@ -43,14 +38,13 @@ class GtfsStaticBundleWriterTest {
             val manifest = GtfsStaticBundleWriter.write(
                 rawDir,
                 dataDir,
-                legacyDataDir,
                 "current_",
                 createEmptySpec(),
             )
             val dbFile = File(rawDir, GTFSCommons.getStaticDBFileName("current_"))
             val manifestFile = File(rawDir, GTFSCommons.getStaticDBManifestFileName("current_"))
 
-            assertOutputDirectoriesAndManifest(rawDir, dataDir, legacyDataDir, dbFile, manifestFile, manifest)
+            assertOutputDirectoriesAndManifest(rawDir, dataDir, dbFile, manifestFile, manifest)
             assertDatabaseContents(dbFile)
         } finally {
             root.deleteRecursively()
@@ -73,7 +67,6 @@ class GtfsStaticBundleWriterTest {
     private fun assertOutputDirectoriesAndManifest(
         rawDir: File,
         dataDir: File,
-        legacyDataDir: File,
         dbFile: File,
         manifestFile: File,
         manifest: GTFSStaticBundleManifest,
@@ -85,12 +78,8 @@ class GtfsStaticBundleWriterTest {
             rawDir.listFiles().orEmpty().mapTo(mutableSetOf()) { it.name },
         )
         assertEquals(
-            fixtureLegacyFileNames() + setOf("keep.txt", "gtfs_schedule_stop_998"),
+            fixtureLegacyFileNames() + "keep.txt",
             dataDir.listFiles().orEmpty().mapTo(mutableSetOf()) { it.name },
-        )
-        assertEquals(
-            setOf("keep-old.txt"),
-            legacyDataDir.listFiles().orEmpty().mapTo(mutableSetOf()) { it.name },
         )
         assertEquals(dbFile.length(), manifest.byteLength)
         assertEquals(manifest, Json.decodeFromString<GTFSStaticBundleManifest>(manifestFile.readText()))

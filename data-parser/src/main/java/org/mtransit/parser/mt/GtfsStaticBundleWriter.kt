@@ -45,7 +45,6 @@ object GtfsStaticBundleWriter {
     fun write(
         rawDir: File,
         dataDir: File,
-        legacyDataDir: File,
         fileBase: String,
         mSpec: MSpec,
     ): GTFSStaticBundleManifest {
@@ -97,7 +96,7 @@ object GtfsStaticBundleWriter {
             sqliteVersion = sqliteVersion,
         )
         Files.writeString(manifestFile.toPath(), json.encodeToString(manifest))
-        moveLegacyRawFiles(rawDir, dataDir, legacyDataDir, fileBase)
+        moveLegacyRawFiles(rawDir, dataDir, fileBase)
         MTLog.log(
             "Wrote GTFS static DB '%s' (%d bytes, %d raw payload bytes, %d stored payload bytes).",
             dbFile,
@@ -118,21 +117,9 @@ object GtfsStaticBundleWriter {
             }
     }
 
-    @JvmStatic
-    fun deleteLegacyPrefixedData(dataDir: File, fileBase: String) {
-        dataDir.listFiles()
-            .orEmpty()
-            .filter { isLegacyRawFile(it, fileBase) }
-            .forEach { file ->
-                check(file.delete()) { "Cannot delete prefixed GTFS data file '$file'" }
-            }
-        dataDir.delete()
-    }
-
     private fun moveLegacyRawFiles(
         rawDir: File,
         dataDir: File,
-        legacyDataDir: File,
         fileBase: String,
     ) {
         val legacyFiles = rawDir.listFiles()
@@ -141,17 +128,6 @@ object GtfsStaticBundleWriter {
         dataDir.mkdirs()
         check(dataDir.isDirectory) { "Cannot create legacy GTFS data directory '$dataDir'" }
         deleteLegacyData(dataDir)
-        legacyDataDir.listFiles()
-            .orEmpty()
-            .filter { isLegacyRawFile(it, fileBase) }
-            .forEach { file ->
-                Files.move(
-                    file.toPath(),
-                    File(dataDir, file.name.removePrefix(fileBase)).toPath(),
-                    StandardCopyOption.REPLACE_EXISTING,
-                )
-            }
-        legacyDataDir.delete()
         legacyFiles.forEach { file ->
             Files.move(
                 file.toPath(),

@@ -24,15 +24,6 @@ internal fun findGeneratedFile(
                         "$fallbackFileBase$fileName",
                 )
             )
-            if (generation != null) {
-                add(
-                    File(
-                        projectDir,
-                        "app-android/data/${getResRelativeDirName(fallbackFileBase)}/raw/" +
-                            "$fallbackFileBase$fileName",
-                    )
-                )
-            }
         }.asSequence()
     }
     .firstOrNull { it.isFile }
