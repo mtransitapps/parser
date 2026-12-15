@@ -335,8 +335,8 @@ public class MGenerator {
 			);
 			MStoreListingGenerator.dumpStoreReleaseNotes(rawDirF, fileBase, minMaxDates.first, minMaxDates.second);
 			bumpDBVersion(rawDirF, fileBase, gtfsDir);
-			if (FeatureFlags.F_GENERATE_GTFS_STATIC_DB) {
-				GtfsStaticBundleWriter.write(rawDirF, dataDirF, legacyDataDirF, fileBase, mSpec, inputUrl);
+			if (FeatureFlags.F_GTFS_STATIC_DB) {
+				GtfsStaticBundleWriter.write(rawDirF, dataDirF, legacyDataDirF, fileBase, mSpec);
 			}
 		}
 		MTLog.log("Writing files (%s)... DONE in %s.",

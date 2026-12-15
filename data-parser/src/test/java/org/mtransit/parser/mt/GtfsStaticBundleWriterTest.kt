@@ -46,7 +46,6 @@ class GtfsStaticBundleWriterTest {
                 legacyDataDir,
                 "current_",
                 createEmptySpec(),
-                "https://example/gtfs.zip",
             )
             val dbFile = File(rawDir, GTFSCommons.getStaticDBFileName("current_"))
             val manifestFile = File(rawDir, GTFSCommons.getStaticDBManifestFileName("current_"))

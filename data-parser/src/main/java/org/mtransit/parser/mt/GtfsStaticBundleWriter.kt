@@ -48,7 +48,6 @@ object GtfsStaticBundleWriter {
         legacyDataDir: File,
         fileBase: String,
         mSpec: MSpec,
-        inputUrl: String?,
     ): GTFSStaticBundleManifest {
         check(!FeatureFlags.F_PRE_FILLED_DB) {
             "F_PRE_FILLED_DB is obsolete and cannot be combined with static bundle generation"
@@ -75,7 +74,7 @@ object GtfsStaticBundleWriter {
             connection.insertStaticMeta(generation, dbVersion)
             connection.commit()
             tableCounts[GTFSCommons.T_STATIC_META] = 4L
-            connection.setAutoCommit(true)
+            connection.autoCommit = true
             connection.createStatement().use { it.execute("VACUUM") }
             connection.createStatement().use { it.execute("PRAGMA journal_mode=DELETE") }
             connection.getSqliteVersion()
@@ -92,11 +91,9 @@ object GtfsStaticBundleWriter {
             lastDepartureInSec = mSpec.lastTimestampInSeconds,
             byteLength = byteLength,
             sha256 = sha256,
-            sourceUrl = inputUrl,
             tableCounts = tableCounts,
             rawPayloadBytes = rawPayloadBytes,
             storedPayloadBytes = storedPayloadBytes,
-            javaVersion = System.getProperty("java.version").orEmpty(),
             sqliteVersion = sqliteVersion,
         )
         Files.writeString(manifestFile.toPath(), json.encodeToString(manifest))

@@ -50,7 +50,7 @@ class GtfsStaticBundleStmSmokeTest {
                 lastTimestamp = 1_800_000_000_000L,
             )
 
-            val manifest = GtfsStaticBundleWriter.write(rawDir, dataDir, legacyDataDir, "current_", spec, null)
+            val manifest = GtfsStaticBundleWriter.write(rawDir, dataDir, legacyDataDir, "current_", spec)
             val dbFile = File(rawDir, GTFSCommons.getStaticDBFileName("current_"))
 
             assertEquals(manifest.byteLength, dbFile.length())
