@@ -37,8 +37,8 @@ object GtfsStaticBundleWriter {
 
     @JvmStatic
     fun delete(rawDir: File, fileBase: String) {
-        File(rawDir, GTFSCommons.getStaticDBFileName(fileBase)).delete()
-        File(rawDir, GTFSCommons.getStaticDBManifestFileName(fileBase)).delete()
+        Files.deleteIfExists(File(rawDir, GTFSCommons.getStaticDBFileName(fileBase)).toPath())
+        Files.deleteIfExists(File(rawDir, GTFSCommons.getStaticDBManifestFileName(fileBase)).toPath())
     }
 
     @JvmStatic
@@ -109,9 +109,12 @@ object GtfsStaticBundleWriter {
 
     @JvmStatic
     fun deleteLegacyData(dataDir: File) {
+        val exactNames = LEGACY_RAW_FILE_NAMES.toSet()
+        val scheduleStopPrefix = LEGACY_SCHEDULE_STOP_PREFIX
+        val frequencyRoutePrefix = LEGACY_FREQUENCY_ROUTE_PREFIX
         dataDir.listFiles()
             .orEmpty()
-            .filter { isLegacyRawFile(it, dataFileBase = "") }
+            .filter { isLegacyRawFile(it, exactNames, scheduleStopPrefix, frequencyRoutePrefix) }
             .forEach { file ->
                 check(file.delete()) { "Cannot delete legacy GTFS data file '$file'" }
             }
@@ -122,9 +125,12 @@ object GtfsStaticBundleWriter {
         dataDir: File,
         fileBase: String,
     ) {
+        val exactNames = LEGACY_RAW_FILE_NAMES.mapTo(mutableSetOf()) { "$fileBase$it" }
+        val scheduleStopPrefix = "$fileBase$LEGACY_SCHEDULE_STOP_PREFIX"
+        val frequencyRoutePrefix = "$fileBase$LEGACY_FREQUENCY_ROUTE_PREFIX"
         val legacyFiles = rawDir.listFiles()
             .orEmpty()
-            .filter { isLegacyRawFile(it, fileBase) }
+            .filter { isLegacyRawFile(it, exactNames, scheduleStopPrefix, frequencyRoutePrefix) }
         dataDir.mkdirs()
         check(dataDir.isDirectory) { "Cannot create legacy GTFS data directory '$dataDir'" }
         deleteLegacyData(dataDir)
@@ -139,11 +145,10 @@ object GtfsStaticBundleWriter {
 
     private fun isLegacyRawFile(
         file: File,
-        dataFileBase: String,
+        exactNames: Set<String>,
+        scheduleStopPrefix: String,
+        frequencyRoutePrefix: String,
     ): Boolean {
-        val exactNames = LEGACY_RAW_FILE_NAMES.mapTo(mutableSetOf()) { "$dataFileBase$it" }
-        val scheduleStopPrefix = "$dataFileBase$LEGACY_SCHEDULE_STOP_PREFIX"
-        val frequencyRoutePrefix = "$dataFileBase$LEGACY_FREQUENCY_ROUTE_PREFIX"
         return file.isFile &&
             (
                 file.name in exactNames ||
