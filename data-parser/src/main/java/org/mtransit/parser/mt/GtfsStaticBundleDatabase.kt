@@ -6,12 +6,10 @@ import org.mtransit.commons.sql.SQLUtils
 import org.mtransit.parser.MTLog
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.nio.file.Files
 import java.security.MessageDigest
 import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.PreparedStatement
-import java.util.Locale
 import java.util.SortedMap
 import java.util.zip.Deflater
 import java.util.zip.DeflaterOutputStream
