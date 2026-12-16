@@ -12,11 +12,10 @@ internal fun findGeneratedFile(
 ): File? = getFallbackFileBases(fileBase)
     .asSequence()
     .flatMap { fallbackFileBase ->
-        buildList<File> {
-            val generation = fallbackFileBase.removeSuffix("_").takeIf { it.isNotBlank() }
-            if (generation != null) {
-                add(File(projectDir, "data/$generation/$fileName"))
-            }
+        buildList {
+            val generation = fallbackFileBase.removeSuffix("_")
+            val dataRelativeDirName = if (generation.isBlank()) "data" else "data/$generation"
+            add(File(projectDir, "$dataRelativeDirName/$fileName"))
             add(
                 File(
                     projectDir,
