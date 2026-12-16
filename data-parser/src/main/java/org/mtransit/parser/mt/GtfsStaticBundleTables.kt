@@ -11,7 +11,8 @@ internal fun Connection.insertRelationalTables(
     fileBase: String,
     counts: SortedMap<String, Long>,
 ) {
-    val strings = if (FeatureFlags.F_EXPORT_STRINGS) {
+    @Suppress("SimplifyBooleanWithConstants")
+    val strings = if (FeatureFlags.F_EXPORT_STRINGS || FeatureFlags.F_EXPORT_SCHEDULE_STRINGS) {
         loadStrings(File(rawDir, "${fileBase}${MGenerator.GTFS_STRINGS}"))
     } else {
         emptyMap()
