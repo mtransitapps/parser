@@ -86,89 +86,89 @@ public class MGenerator {
 		HashSet<MServiceDate> mServiceDates = new HashSet<>(); // use set to avoid duplicates
 		long firstTimestamp = -1L;
 		long lastTimestamp = -1L;
-		ExecutorService threadPoolExecutor = Executors.newFixedThreadPool(agencyTools.getThreadPoolSize());
-		ArrayList<Future<MSpec>> list = new ArrayList<>();
-		ArrayList<Long> routeIds = new ArrayList<>(gtfs.getRouteIds());
-		Collections.sort(routeIds);
-		for (Long routeId : routeIds) {
-			if (!gtfs.hasRouteTrips(routeId)) {
-				MTLog.log("%s: Skip route because no route trips", routeId);
-				continue;
-			}
-			list.add(threadPoolExecutor.submit(new GenerateMObjectsTask(routeId, agencyTools, gtfs)));
-		}
-		for (Future<MSpec> future : list) {
-			try {
-				MSpec mRouteSpec = future.get();
-				final long mRouteId = mRouteSpec.getFirstRoute().getId();
-				MTLog.logDebug("%s: Generating routes, trips, trip stops & stops objects... (merging...)", mRouteId);
-				if (mRouteSpec.hasStops() && mRouteSpec.hasServiceDates()) {
-					mAgencies.addAll(mRouteSpec.getAgencies());
-					mRoutes.addAll(mRouteSpec.getRoutes());
-					mDirections.addAll(mRouteSpec.getDirections());
-					mDirectionStops.addAll(mRouteSpec.getDirectionStops());
-					logMerging("trips...", mRouteId);
-					for (MTrip mTrip : mRouteSpec.getTrips()) {
-						final MTrip existing = mTrips.putIfAbsent(mTrip.getTripIdInt(), mTrip);
-						if (existing != null && !existing.equals(mTrip)) {
-							//noinspection DiscouragedApi
-							MTLog.log("%s: Trip ID '%s' already in list! (%s instead of %s)", mRouteId, mTrip.getTripId(), existing.toStringPlus(), mTrip.toStringPlus());
-						}
-					}
-					logMerging("trips... DONE", mRouteId);
-					logMerging("stops...", mRouteId);
-					for (MStop mStop : mRouteSpec.getStops()) {
-						final MStop existing = mStops.putIfAbsent(mStop.getId(), mStop);
-						if (existing != null && !existing.equals(mStop)) {
-							MTLog.log("%s: Stop ID '%s' already in list! (%s instead of %s)", mRouteId, mStop.getId(), existing, mStop);
-						}
-					}
-					logMerging("stops... DONE", mRouteId);
-					logMerging("service dates...", mRouteId);
-					mServiceDates.addAll(mRouteSpec.getServiceDates());
-					logMerging("service dates... DONE", mRouteId);
-					if (mRouteSpec.hasStopSchedules()) {
-						logMerging("stop schedules...", mRouteId);
-						if (mRouteSpec.getSchedules() != null) {
-							DBUtils.setAutoCommit(false);
-							for (MSchedule mSchedule : mRouteSpec.getSchedules()) {
-								DBUtils.insertSchedule(mSchedule);
-							}
-							DBUtils.setAutoCommit(true); // true => commit()
-						}
-						mRouteSpec.setSchedules(null); // clear
-						logMerging("stop schedules... DONE", mRouteId);
-					}
-					if (mRouteSpec.hasRouteFrequencies()) {
-						logMerging("route frequencies...", mRouteId);
-						for (Entry<Long, List<MFrequency>> routeFrequenciesEntry : mRouteSpec.getRouteFrequencies().entrySet()) {
-							if (routeFrequenciesEntry.getValue() == null || routeFrequenciesEntry.getValue().isEmpty()) {
-								continue;
-							}
-							if (!mRouteFrequencies.containsKey(routeFrequenciesEntry.getKey())) {
-								mRouteFrequencies.put(routeFrequenciesEntry.getKey(), new ArrayList<>());
-							}
-							mRouteFrequencies.get(routeFrequenciesEntry.getKey()).addAll(routeFrequenciesEntry.getValue());
-						}
-						logMerging("route frequencies... DONE", mRouteId);
-					}
-					if (firstTimestamp < 0L || mRouteSpec.getFirstTimestamp() < firstTimestamp) {
-						firstTimestamp = mRouteSpec.getFirstTimestamp();
-					}
-					if (lastTimestamp < 0L || lastTimestamp < mRouteSpec.getLastTimestamp()) {
-						lastTimestamp = mRouteSpec.getLastTimestamp();
-					}
-				} else {
-					MTLog.logDebug("%s: Generating routes, trips, trip stops & stops objects... (EMPTY)", mRouteId);
+		try (ExecutorService threadPoolExecutor = Executors.newFixedThreadPool(agencyTools.getThreadPoolSize())) {
+			final ArrayList<Future<MSpec>> list = new ArrayList<>();
+			final ArrayList<Long> routeIds = new ArrayList<>(gtfs.getRouteIds());
+			Collections.sort(routeIds);
+			for (Long routeId : routeIds) {
+				if (!gtfs.hasRouteTrips(routeId)) {
+					MTLog.log("%s: Skip route because no route trips", routeId);
+					continue;
 				}
-				MTLog.logDebug("%s: Generating routes, trips, trip stops & stops objects... (merging... DONE)", mRouteId);
-			} catch (Throwable t) {
-				threadPoolExecutor.shutdownNow();
-				throw new MTLog.Fatal(t, t.getMessage());
+				list.add(threadPoolExecutor.submit(new GenerateMObjectsTask(routeId, agencyTools, gtfs)));
+			}
+			for (Future<MSpec> future : list) {
+				try {
+					MSpec mRouteSpec = future.get();
+					final long mRouteId = mRouteSpec.getFirstRoute().getId();
+					MTLog.logDebug("%s: Generating routes, trips, trip stops & stops objects... (merging...)", mRouteId);
+					if (mRouteSpec.hasStops() && mRouteSpec.hasServiceDates()) {
+						mAgencies.addAll(mRouteSpec.getAgencies());
+						mRoutes.addAll(mRouteSpec.getRoutes());
+						mDirections.addAll(mRouteSpec.getDirections());
+						mDirectionStops.addAll(mRouteSpec.getDirectionStops());
+						logMerging("trips...", mRouteId);
+						for (MTrip mTrip : mRouteSpec.getTrips()) {
+							final MTrip existing = mTrips.putIfAbsent(mTrip.getTripIdInt(), mTrip);
+							if (existing != null && !existing.equals(mTrip)) {
+								//noinspection DiscouragedApi
+								MTLog.log("%s: Trip ID '%s' already in list! (%s instead of %s)", mRouteId, mTrip.getTripId(), existing.toStringPlus(), mTrip.toStringPlus());
+							}
+						}
+						logMerging("trips... DONE", mRouteId);
+						logMerging("stops...", mRouteId);
+						for (MStop mStop : mRouteSpec.getStops()) {
+							final MStop existing = mStops.putIfAbsent(mStop.getId(), mStop);
+							if (existing != null && !existing.equals(mStop)) {
+								MTLog.log("%s: Stop ID '%s' already in list! (%s instead of %s)", mRouteId, mStop.getId(), existing, mStop);
+							}
+						}
+						logMerging("stops... DONE", mRouteId);
+						logMerging("service dates...", mRouteId);
+						mServiceDates.addAll(mRouteSpec.getServiceDates());
+						logMerging("service dates... DONE", mRouteId);
+						if (mRouteSpec.hasStopSchedules()) {
+							logMerging("stop schedules...", mRouteId);
+							if (mRouteSpec.getSchedules() != null) {
+								DBUtils.setAutoCommit(false);
+								for (MSchedule mSchedule : mRouteSpec.getSchedules()) {
+									DBUtils.insertSchedule(mSchedule);
+								}
+								DBUtils.setAutoCommit(true); // true => commit()
+							}
+							mRouteSpec.setSchedules(null); // clear
+							logMerging("stop schedules... DONE", mRouteId);
+						}
+						if (mRouteSpec.hasRouteFrequencies()) {
+							logMerging("route frequencies...", mRouteId);
+							for (Entry<Long, List<MFrequency>> routeFrequenciesEntry : mRouteSpec.getRouteFrequencies().entrySet()) {
+								if (routeFrequenciesEntry.getValue() == null || routeFrequenciesEntry.getValue().isEmpty()) {
+									continue;
+								}
+								if (!mRouteFrequencies.containsKey(routeFrequenciesEntry.getKey())) {
+									mRouteFrequencies.put(routeFrequenciesEntry.getKey(), new ArrayList<>());
+								}
+								mRouteFrequencies.get(routeFrequenciesEntry.getKey()).addAll(routeFrequenciesEntry.getValue());
+							}
+							logMerging("route frequencies... DONE", mRouteId);
+						}
+						if (firstTimestamp < 0L || mRouteSpec.getFirstTimestamp() < firstTimestamp) {
+							firstTimestamp = mRouteSpec.getFirstTimestamp();
+						}
+						if (lastTimestamp < 0L || lastTimestamp < mRouteSpec.getLastTimestamp()) {
+							lastTimestamp = mRouteSpec.getLastTimestamp();
+						}
+					} else {
+						MTLog.logDebug("%s: Generating routes, trips, trip stops & stops objects... (EMPTY)", mRouteId);
+					}
+					MTLog.logDebug("%s: Generating routes, trips, trip stops & stops objects... (merging... DONE)", mRouteId);
+				} catch (Throwable t) {
+					threadPoolExecutor.shutdown();
+					throw new MTLog.Fatal(t, t.getMessage());
+				}
 			}
 		}
 		MTLog.log("Generating routes, trips, trip stops & stops objects... (all routes completed)");
-		threadPoolExecutor.shutdown();
 		MTLog.log("Removing unused IDs...");
 		int r;
 		try {
@@ -333,14 +333,26 @@ public class MGenerator {
 			);
 			MStoreListingGenerator.dumpStoreReleaseNotes(rawDirF, fileBase, minMaxDates.first, minMaxDates.second);
 			bumpDBVersion(rawDirF, fileBase, gtfsDir);
-			if (FeatureFlags.F_GTFS_STATIC_DB) {
-				GtfsStaticBundleWriter.write(rawDirF, dataDirF, fileBase, mSpec);
-			}
+			syncStaticBundleOrClearLegacyMirror(rawDirF, dataDirF, fileBase, mSpec, FeatureFlags.F_GTFS_STATIC_DB);
 		}
 		MTLog.log("Writing files (%s)... DONE in %s.",
 				rawDirF.toURI(),
 				Utils.getPrettyDuration(System.currentTimeMillis() - start));
 		DBUtils.printStats();
+	}
+
+	static void syncStaticBundleOrClearLegacyMirror(
+			@NotNull File rawDirF,
+			@NotNull File dataDirF,
+			@NotNull String fileBase,
+			@NotNull MSpec mSpec,
+			boolean useStaticDb
+	) {
+		if (useStaticDb) {
+			GtfsStaticBundleWriter.write(rawDirF, dataDirF, fileBase, mSpec);
+		} else {
+			GtfsStaticBundleWriter.deleteLegacyData(dataDirF);
+		}
 	}
 
 	private static void dumpRDSRoutes(@Nullable MSpec mSpec,
