@@ -11,21 +11,25 @@ internal fun Connection.insertRelationalTables(
     fileBase: String,
     counts: SortedMap<String, Long>,
 ) {
-    @Suppress("SimplifyBooleanWithConstants")
-    val strings = if (FeatureFlags.F_EXPORT_STRINGS || FeatureFlags.F_EXPORT_SCHEDULE_STRINGS) {
+    val notScheduleStrings = if (FeatureFlags.F_EXPORT_STRINGS) {
         loadStrings(File(rawDir, "${fileBase}${MGenerator.GTFS_STRINGS}"))
     } else {
         emptyMap()
     }
-    insertCoreRelationalTables(rawDir, fileBase, strings, counts)
-    insertOptionalRelationalTables(rawDir, fileBase, counts)
+    insertStrings(rawDir, fileBase, counts)
+    insertRoutes(rawDir, fileBase, counts, notScheduleStrings)
+    insertDirections(rawDir, fileBase, counts, notScheduleStrings)
+    insertStops(rawDir, fileBase, notScheduleStrings, counts)
+    insertDirectionStops(rawDir, fileBase, counts)
+    insertTrips(rawDir, fileBase, counts)
+    insertServiceIds(rawDir, fileBase, counts)
+    insertTripIds(rawDir, fileBase, counts)
     insertServiceDates(rawDir, fileBase, counts)
 }
 
-private fun Connection.insertCoreRelationalTables(
+private fun Connection.insertStrings(
     rawDir: File,
     fileBase: String,
-    strings: Map<Int, String>,
     counts: SortedMap<String, Long>,
 ) {
     insertSqlFile(
@@ -34,6 +38,14 @@ private fun Connection.insertCoreRelationalTables(
         listOf(ColumnType.INT, ColumnType.TEXT),
         counts,
     )
+}
+
+private fun Connection.insertRoutes(
+    rawDir: File,
+    fileBase: String,
+    counts: SortedMap<String, Long>,
+    notScheduleStrings: Map<Int, String>
+) {
     insertSqlFile(
         File(rawDir, "${fileBase}${MGenerator.GTFS_RDS_ROUTES}"),
         GTFSCommons.T_ROUTE,
@@ -46,23 +58,29 @@ private fun Connection.insertCoreRelationalTables(
             ColumnType.INT,
         ),
         counts,
-        strings = strings,
+        strings = notScheduleStrings,
     )
+}
+
+private fun Connection.insertDirections(
+    rawDir: File,
+    fileBase: String,
+    counts: SortedMap<String, Long>,
+    notScheduleStrings: Map<Int, String>
+) {
     insertSqlFile(
         File(rawDir, "${fileBase}${MGenerator.GTFS_RDS_DIRECTIONS}"),
         GTFSCommons.T_DIRECTION,
         listOf(ColumnType.LONG, ColumnType.INT, ColumnType.STRING_IDS, ColumnType.LONG),
         counts,
-        strings = strings,
+        strings = notScheduleStrings,
     )
-    insertStops(rawDir, fileBase, strings, counts)
-    insertDirectionStops(rawDir, fileBase, counts)
 }
 
 private fun Connection.insertStops(
     rawDir: File,
     fileBase: String,
-    strings: Map<Int, String>,
+    notScheduleStrings: Map<Int, String>,
     counts: SortedMap<String, Long>,
 ) {
     insertSqlFile(
@@ -79,7 +97,7 @@ private fun Connection.insertStops(
             if (FeatureFlags.F_EXPORT_STOP_TIMEZONE_ID) add(ColumnType.TEXT)
         },
         counts,
-        strings = strings,
+        strings = notScheduleStrings,
     )
 }
 
@@ -111,48 +129,47 @@ private fun Connection.insertDirectionStops(
     )
 }
 
-private fun Connection.insertOptionalRelationalTables(
-    rawDir: File,
-    fileBase: String,
-    counts: SortedMap<String, Long>,
-) {
-    if (FeatureFlags.F_EXPORT_TRIP_ID) {
-        insertFlattenedSqlFile(
-            File(rawDir, "${fileBase}${MGenerator.GTFS_RDS_TRIPS}"),
-            GTFSCommons.T_TRIP,
-            sameColumns = listOf(
-                ColumnType.LONG,
-                ColumnType.LONG,
-                if (FeatureFlags.F_EXPORT_SERVICE_ID_INTS) ColumnType.INT else ColumnType.TEXT,
-            ),
-            repeatedColumns = listOf(
-                if (FeatureFlags.F_EXPORT_TRIP_ID_INTS) ColumnType.INT else ColumnType.TEXT,
-            ),
-            counts = counts,
-            columnNames = listOf(
-                GTFSCommons.T_TRIP_K_ROUTE_ID,
-                GTFSCommons.T_TRIP_K_DIRECTION_ID,
-                GTFSCommons.T_TRIP_K_SERVICE_ID_OR_INT,
-                GTFSCommons.T_TRIP_K_TRIP_ID_OR_INT,
-            ),
-        )
-    }
-    if (FeatureFlags.F_EXPORT_SERVICE_ID_INTS) {
-        insertSqlFile(
-            File(rawDir, "${fileBase}${MGenerator.GTFS_SCHEDULE_SERVICE_IDS}"),
-            GTFSCommons.T_SERVICE_IDS,
-            listOf(ColumnType.INT, ColumnType.TEXT),
-            counts,
-        )
-    }
-    if (FeatureFlags.F_EXPORT_TRIP_ID_INTS) {
-        insertSqlFile(
-            File(rawDir, "${fileBase}${MGenerator.GTFS_SCHEDULE_TRIP_IDS}"),
-            GTFSCommons.T_TRIP_IDS,
-            listOf(ColumnType.INT, ColumnType.TEXT),
-            counts,
-        )
-    }
+private fun Connection.insertTrips(rawDir: File, fileBase: String, counts: SortedMap<String, Long>) {
+    if (!FeatureFlags.F_EXPORT_TRIP_ID) return
+    insertFlattenedSqlFile(
+        File(rawDir, "${fileBase}${MGenerator.GTFS_RDS_TRIPS}"),
+        GTFSCommons.T_TRIP,
+        sameColumns = listOf(
+            ColumnType.LONG,
+            ColumnType.LONG,
+            if (FeatureFlags.F_EXPORT_SERVICE_ID_INTS) ColumnType.INT else ColumnType.TEXT,
+        ),
+        repeatedColumns = listOf(
+            if (FeatureFlags.F_EXPORT_TRIP_ID_INTS) ColumnType.INT else ColumnType.TEXT,
+        ),
+        counts = counts,
+        columnNames = listOf(
+            GTFSCommons.T_TRIP_K_ROUTE_ID,
+            GTFSCommons.T_TRIP_K_DIRECTION_ID,
+            GTFSCommons.T_TRIP_K_SERVICE_ID_OR_INT,
+            GTFSCommons.T_TRIP_K_TRIP_ID_OR_INT,
+        ),
+    )
+}
+
+private fun Connection.insertServiceIds(rawDir: File, fileBase: String, counts: SortedMap<String, Long>) {
+    if (!FeatureFlags.F_EXPORT_SERVICE_ID_INTS) return
+    insertSqlFile(
+        File(rawDir, "${fileBase}${MGenerator.GTFS_SCHEDULE_SERVICE_IDS}"),
+        GTFSCommons.T_SERVICE_IDS,
+        listOf(ColumnType.INT, ColumnType.TEXT),
+        counts,
+    )
+}
+
+private fun Connection.insertTripIds(rawDir: File, fileBase: String, counts: SortedMap<String, Long>) {
+    if (!FeatureFlags.F_EXPORT_TRIP_ID_INTS) return
+    insertSqlFile(
+        File(rawDir, "${fileBase}${MGenerator.GTFS_SCHEDULE_TRIP_IDS}"),
+        GTFSCommons.T_TRIP_IDS,
+        listOf(ColumnType.INT, ColumnType.TEXT),
+        counts,
+    )
 }
 
 private fun Connection.insertServiceDates(
