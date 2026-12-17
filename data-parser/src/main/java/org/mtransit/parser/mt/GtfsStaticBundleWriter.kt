@@ -1,7 +1,6 @@
 package org.mtransit.parser.mt
 
 import kotlinx.serialization.json.Json
-import org.mtransit.commons.FeatureFlags
 import org.mtransit.commons.GTFSCommons
 import org.mtransit.commons.GTFSStaticBundleManifest
 import org.mtransit.parser.MTLog
@@ -48,9 +47,6 @@ object GtfsStaticBundleWriter {
         fileBase: String,
         mSpec: MSpec,
     ): GTFSStaticBundleManifest {
-        check(!FeatureFlags.F_PRE_FILLED_DB) {
-            "F_PRE_FILLED_DB is obsolete and cannot be combined with static bundle generation"
-        }
         val dbFile = File(rawDir, GTFSCommons.getStaticDBFileName(fileBase))
         val manifestFile = File(rawDir, GTFSCommons.getStaticDBManifestFileName(fileBase))
         delete(rawDir, fileBase)
