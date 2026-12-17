@@ -48,8 +48,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
-import java.sql.Connection;
-import java.sql.Statement;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -86,89 +84,89 @@ public class MGenerator {
 		HashSet<MServiceDate> mServiceDates = new HashSet<>(); // use set to avoid duplicates
 		long firstTimestamp = -1L;
 		long lastTimestamp = -1L;
-		ExecutorService threadPoolExecutor = Executors.newFixedThreadPool(agencyTools.getThreadPoolSize());
-		ArrayList<Future<MSpec>> list = new ArrayList<>();
-		ArrayList<Long> routeIds = new ArrayList<>(gtfs.getRouteIds());
-		Collections.sort(routeIds);
-		for (Long routeId : routeIds) {
-			if (!gtfs.hasRouteTrips(routeId)) {
-				MTLog.log("%s: Skip route because no route trips", routeId);
-				continue;
-			}
-			list.add(threadPoolExecutor.submit(new GenerateMObjectsTask(routeId, agencyTools, gtfs)));
-		}
-		for (Future<MSpec> future : list) {
-			try {
-				MSpec mRouteSpec = future.get();
-				final long mRouteId = mRouteSpec.getFirstRoute().getId();
-				MTLog.logDebug("%s: Generating routes, trips, trip stops & stops objects... (merging...)", mRouteId);
-				if (mRouteSpec.hasStops() && mRouteSpec.hasServiceDates()) {
-					mAgencies.addAll(mRouteSpec.getAgencies());
-					mRoutes.addAll(mRouteSpec.getRoutes());
-					mDirections.addAll(mRouteSpec.getDirections());
-					mDirectionStops.addAll(mRouteSpec.getDirectionStops());
-					logMerging("trips...", mRouteId);
-					for (MTrip mTrip : mRouteSpec.getTrips()) {
-						final MTrip existing = mTrips.putIfAbsent(mTrip.getTripIdInt(), mTrip);
-						if (existing != null && !existing.equals(mTrip)) {
-							//noinspection DiscouragedApi
-							MTLog.log("%s: Trip ID '%s' already in list! (%s instead of %s)", mRouteId, mTrip.getTripId(), existing.toStringPlus(), mTrip.toStringPlus());
-						}
-					}
-					logMerging("trips... DONE", mRouteId);
-					logMerging("stops...", mRouteId);
-					for (MStop mStop : mRouteSpec.getStops()) {
-						final MStop existing = mStops.putIfAbsent(mStop.getId(), mStop);
-						if (existing != null && !existing.equals(mStop)) {
-							MTLog.log("%s: Stop ID '%s' already in list! (%s instead of %s)", mRouteId, mStop.getId(), existing, mStop);
-						}
-					}
-					logMerging("stops... DONE", mRouteId);
-					logMerging("service dates...", mRouteId);
-					mServiceDates.addAll(mRouteSpec.getServiceDates());
-					logMerging("service dates... DONE", mRouteId);
-					if (mRouteSpec.hasStopSchedules()) {
-						logMerging("stop schedules...", mRouteId);
-						if (mRouteSpec.getSchedules() != null) {
-							DBUtils.setAutoCommit(false);
-							for (MSchedule mSchedule : mRouteSpec.getSchedules()) {
-								DBUtils.insertSchedule(mSchedule);
-							}
-							DBUtils.setAutoCommit(true); // true => commit()
-						}
-						mRouteSpec.setSchedules(null); // clear
-						logMerging("stop schedules... DONE", mRouteId);
-					}
-					if (mRouteSpec.hasRouteFrequencies()) {
-						logMerging("route frequencies...", mRouteId);
-						for (Entry<Long, List<MFrequency>> routeFrequenciesEntry : mRouteSpec.getRouteFrequencies().entrySet()) {
-							if (routeFrequenciesEntry.getValue() == null || routeFrequenciesEntry.getValue().isEmpty()) {
-								continue;
-							}
-							if (!mRouteFrequencies.containsKey(routeFrequenciesEntry.getKey())) {
-								mRouteFrequencies.put(routeFrequenciesEntry.getKey(), new ArrayList<>());
-							}
-							mRouteFrequencies.get(routeFrequenciesEntry.getKey()).addAll(routeFrequenciesEntry.getValue());
-						}
-						logMerging("route frequencies... DONE", mRouteId);
-					}
-					if (firstTimestamp < 0L || mRouteSpec.getFirstTimestamp() < firstTimestamp) {
-						firstTimestamp = mRouteSpec.getFirstTimestamp();
-					}
-					if (lastTimestamp < 0L || lastTimestamp < mRouteSpec.getLastTimestamp()) {
-						lastTimestamp = mRouteSpec.getLastTimestamp();
-					}
-				} else {
-					MTLog.logDebug("%s: Generating routes, trips, trip stops & stops objects... (EMPTY)", mRouteId);
+		try (ExecutorService threadPoolExecutor = Executors.newFixedThreadPool(agencyTools.getThreadPoolSize())) {
+			final ArrayList<Future<MSpec>> list = new ArrayList<>();
+			final ArrayList<Long> routeIds = new ArrayList<>(gtfs.getRouteIds());
+			Collections.sort(routeIds);
+			for (Long routeId : routeIds) {
+				if (!gtfs.hasRouteTrips(routeId)) {
+					MTLog.log("%s: Skip route because no route trips", routeId);
+					continue;
 				}
-				MTLog.logDebug("%s: Generating routes, trips, trip stops & stops objects... (merging... DONE)", mRouteId);
-			} catch (Throwable t) {
-				threadPoolExecutor.shutdownNow();
-				throw new MTLog.Fatal(t, t.getMessage());
+				list.add(threadPoolExecutor.submit(new GenerateMObjectsTask(routeId, agencyTools, gtfs)));
+			}
+			for (Future<MSpec> future : list) {
+				try {
+					MSpec mRouteSpec = future.get();
+					final long mRouteId = mRouteSpec.getFirstRoute().getId();
+					MTLog.logDebug("%s: Generating routes, trips, trip stops & stops objects... (merging...)", mRouteId);
+					if (mRouteSpec.hasStops() && mRouteSpec.hasServiceDates()) {
+						mAgencies.addAll(mRouteSpec.getAgencies());
+						mRoutes.addAll(mRouteSpec.getRoutes());
+						mDirections.addAll(mRouteSpec.getDirections());
+						mDirectionStops.addAll(mRouteSpec.getDirectionStops());
+						logMerging("trips...", mRouteId);
+						for (MTrip mTrip : mRouteSpec.getTrips()) {
+							final MTrip existing = mTrips.putIfAbsent(mTrip.getTripIdInt(), mTrip);
+							if (existing != null && !existing.equals(mTrip)) {
+								//noinspection DiscouragedApi
+								MTLog.log("%s: Trip ID '%s' already in list! (%s instead of %s)", mRouteId, mTrip.getTripId(), existing.toStringPlus(), mTrip.toStringPlus());
+							}
+						}
+						logMerging("trips... DONE", mRouteId);
+						logMerging("stops...", mRouteId);
+						for (MStop mStop : mRouteSpec.getStops()) {
+							final MStop existing = mStops.putIfAbsent(mStop.getId(), mStop);
+							if (existing != null && !existing.equals(mStop)) {
+								MTLog.log("%s: Stop ID '%s' already in list! (%s instead of %s)", mRouteId, mStop.getId(), existing, mStop);
+							}
+						}
+						logMerging("stops... DONE", mRouteId);
+						logMerging("service dates...", mRouteId);
+						mServiceDates.addAll(mRouteSpec.getServiceDates());
+						logMerging("service dates... DONE", mRouteId);
+						if (mRouteSpec.hasStopSchedules()) {
+							logMerging("stop schedules...", mRouteId);
+							if (mRouteSpec.getSchedules() != null) {
+								DBUtils.setAutoCommit(false);
+								for (MSchedule mSchedule : mRouteSpec.getSchedules()) {
+									DBUtils.insertSchedule(mSchedule);
+								}
+								DBUtils.setAutoCommit(true); // true => commit()
+							}
+							mRouteSpec.setSchedules(null); // clear
+							logMerging("stop schedules... DONE", mRouteId);
+						}
+						if (mRouteSpec.hasRouteFrequencies()) {
+							logMerging("route frequencies...", mRouteId);
+							for (Entry<Long, List<MFrequency>> routeFrequenciesEntry : mRouteSpec.getRouteFrequencies().entrySet()) {
+								if (routeFrequenciesEntry.getValue() == null || routeFrequenciesEntry.getValue().isEmpty()) {
+									continue;
+								}
+								if (!mRouteFrequencies.containsKey(routeFrequenciesEntry.getKey())) {
+									mRouteFrequencies.put(routeFrequenciesEntry.getKey(), new ArrayList<>());
+								}
+								mRouteFrequencies.get(routeFrequenciesEntry.getKey()).addAll(routeFrequenciesEntry.getValue());
+							}
+							logMerging("route frequencies... DONE", mRouteId);
+						}
+						if (firstTimestamp < 0L || mRouteSpec.getFirstTimestamp() < firstTimestamp) {
+							firstTimestamp = mRouteSpec.getFirstTimestamp();
+						}
+						if (lastTimestamp < 0L || lastTimestamp < mRouteSpec.getLastTimestamp()) {
+							lastTimestamp = mRouteSpec.getLastTimestamp();
+						}
+					} else {
+						MTLog.logDebug("%s: Generating routes, trips, trip stops & stops objects... (EMPTY)", mRouteId);
+					}
+					MTLog.logDebug("%s: Generating routes, trips, trip stops & stops objects... (merging... DONE)", mRouteId);
+				} catch (Throwable t) {
+					threadPoolExecutor.shutdown();
+					throw new MTLog.Fatal(t, t.getMessage());
+				}
 			}
 		}
 		MTLog.log("Generating routes, trips, trip stops & stops objects... (all routes completed)");
-		threadPoolExecutor.shutdown();
 		MTLog.log("Removing unused IDs...");
 		int r;
 		try {
@@ -235,11 +233,11 @@ public class MGenerator {
 	private static final String GTFS_FREQUENCY = "gtfs_frequency";
 	private static final String GTFS_FREQUENCY_ROUTE = GTFS_FREQUENCY + "_route_"; // file
 	private static final String GTFS_RDS = "gtfs_rts"; // do not change to avoid breaking compat w/ old modules
-	private static final String GTFS_RDS_ROUTES = GTFS_RDS + "_routes"; // DB
-	private static final String GTFS_RDS_DIRECTIONS = GTFS_RDS + "_trips"; // do not change to avoid breaking compat w/ old modules // DB
-	private static final String GTFS_RDS_DIRECTION_STOPS = GTFS_RDS + "_trip_stops"; // do not change to avoid breaking compat w/ old modules // DB
-	private static final String GTFS_RDS_TRIPS = GTFS_RDS + "_paths"; // do not change to avoid breaking compat w/ old modules // DB
-	private static final String GTFS_RDS_STOPS = GTFS_RDS + "_stops"; // DB
+	public static final String GTFS_RDS_ROUTES = GTFS_RDS + "_routes"; // DB
+	public static final String GTFS_RDS_DIRECTIONS = GTFS_RDS + "_trips"; // do not change to avoid breaking compat w/ old modules // DB
+	public static final String GTFS_RDS_DIRECTION_STOPS = GTFS_RDS + "_trip_stops"; // do not change to avoid breaking compat w/ old modules // DB
+	public static final String GTFS_RDS_TRIPS = GTFS_RDS + "_paths"; // do not change to avoid breaking compat w/ old modules // DB
+	public static final String GTFS_RDS_STOPS = GTFS_RDS + "_stops"; // DB
 
 	private static final int FILE_WRITER_LOG = 10;
 
@@ -272,48 +270,40 @@ public class MGenerator {
 		if (!rawDirF.exists()) {
 			FileUtils.mkdir(rawDirF);
 		}
-		String dataDir = rootDir + "data" + "/" + resDirName;
-		final File dataDirF = new File(dataDir);
-		if (FeatureFlags.F_PRE_FILLED_DB) {
-			if (!dataDirF.getParentFile().exists()) {
-				FileUtils.mkdir(dataDirF.getParentFile());
-			}
-			if (!dataDirF.exists()) {
-				FileUtils.mkdir(dataDirF);
-			}
-		}
+		final String dataGeneration = fileBase.endsWith("_")
+				? fileBase.substring(0, fileBase.length() - 1)
+				: fileBase;
+		final File repositoryDirF = new File(rootDir).getParentFile();
+		final File dataDirF = new File(repositoryDirF, "data/" + dataGeneration);
 		MTLog.log("Writing MT files (%s)...", rawDirF.toURI());
-		String dbFilePath = rawDir + "/" + GTFSCommons.getDBFileName(fileBase);
-		Connection dbConnection;
-		if (deleteAll || !FeatureFlags.F_PRE_FILLED_DB) {
-			DumpDbUtils.delete(dbFilePath);
-			dbConnection = null;
-		} else {
-			dbConnection = DumpDbUtils.getConnection(dbFilePath);
-			DumpDbUtils.init(dbConnection); // create tables (clean)
+		GtfsStaticBundleWriter.delete(rawDirF, fileBase);
+		if (deleteAll) {
+			GtfsStaticBundleWriter.deleteLegacyData(dataDirF);
 		}
+		String dbFilePath = rawDir + "/" + GTFSCommons.getDBFileName(fileBase);
+		DumpDbUtils.delete(dbFilePath);
 		// ROUTES
-		dumpRDSRoutes(mSpec, fileBase, deleteAll, dataDirF, rawDirF, dbConnection);
+		dumpRDSRoutes(mSpec, fileBase, deleteAll, rawDirF);
 		// DIRECTIONS
-		dumpRDSDirections(mSpec, fileBase, deleteAll, dataDirF, rawDirF, dbConnection);
+		dumpRDSDirections(mSpec, fileBase, deleteAll, rawDirF);
 		// DIRECTION STOPS
-		dumpRDSDirectionStops(mSpec, fileBase, deleteAll, dataDirF, rawDirF, dbConnection);
+		dumpRDSDirectionStops(mSpec, fileBase, deleteAll, rawDirF);
 		// TRIPS
-		dumpRDSTrips(gAgencyTools, mSpec, fileBase, deleteAll, dataDirF, rawDirF, dbConnection); // after ROUTE & DIRECTION (FK)
+		dumpRDSTrips(gAgencyTools, mSpec, fileBase, deleteAll, rawDirF); // after ROUTE & DIRECTION (FK)
 		// STOPS
-		Pair<Pair<Double, Double>, Pair<Double, Double>> minMaxLatLng = dumpRDSStops(mSpec, fileBase, deleteAll, dataDirF, rawDirF, dbConnection);
+		Pair<Pair<Double, Double>, Pair<Double, Double>> minMaxLatLng = dumpRDSStops(mSpec, fileBase, deleteAll, rawDirF);
 		// SCHEDULE SERVICE DATES
-		final Pair<Integer, Integer> minMaxDates = dumpScheduleServiceDates(gAgencyTools, mSpec, fileBase, deleteAll, dataDirF, rawDirF, dbConnection);
+		final Pair<Integer, Integer> minMaxDates = dumpScheduleServiceDates(gAgencyTools, mSpec, fileBase, deleteAll, rawDirF);
 		// SCHEDULE STOPS
 		dumpScheduleStops(gAgencyTools, mSpec, fileBase, deleteAll, rawDirF);
 		// FREQUENCY ROUTES
 		dumpFrequencyRoutes(gAgencyTools, mSpec, fileBase, deleteAll, rawDirF);
 		// TRIP IDS
-		dumpTripIds(mSpec, fileBase, deleteAll, dataDirF, rawDirF, dbConnection);
+		dumpTripIds(mSpec, fileBase, deleteAll, rawDirF);
 		// SERVICE IDS
-		dumpServiceIds(mSpec, fileBase, deleteAll, dataDirF, rawDirF, dbConnection); // AFTER SCHEDULE STOPS & FREQUENCY ROUTES
+		dumpServiceIds(mSpec, fileBase, deleteAll, rawDirF); // AFTER SCHEDULE STOPS & FREQUENCY ROUTES
 		// STRINGS
-		dumpStrings(mSpec, fileBase, deleteAll, dataDirF, rawDirF, dbConnection); // AFTER ALL OTHER TABLE W/ STRINGS
+		dumpStrings(mSpec, fileBase, deleteAll, rawDirF); // AFTER ALL OTHER TABLE W/ STRINGS
 		if (deleteAll) {
 			dumpValues(gAgencyTools, rawDirF, fileBase, null, null, null, null, null, -1, -1, null, true);
 		} else {
@@ -326,6 +316,7 @@ public class MGenerator {
 			);
 			MStoreListingGenerator.dumpStoreReleaseNotes(rawDirF, fileBase, minMaxDates.first, minMaxDates.second);
 			bumpDBVersion(rawDirF, fileBase, gtfsDir);
+			syncStaticBundleOrClearLegacyMirror(rawDirF, dataDirF, fileBase, mSpec, FeatureFlags.F_GTFS_STATIC_DB);
 		}
 		MTLog.log("Writing files (%s)... DONE in %s.",
 				rawDirF.toURI(),
@@ -333,47 +324,42 @@ public class MGenerator {
 		DBUtils.printStats();
 	}
 
-	private static void dumpRDSRoutes(@Nullable MSpec mSpec,
-									  @NotNull String fileBase,
-									  boolean deleteAll,
-									  @NotNull File dataDirF,
-									  @NotNull File rawDirF,
-									  @Nullable Connection dbConnection) {
+	static void syncStaticBundleOrClearLegacyMirror(
+			@NotNull File rawDirF,
+			@NotNull File dataDirF,
+			@NotNull String fileBase,
+			@NotNull MSpec mSpec,
+			boolean useStaticDb
+	) {
+		if (useStaticDb) {
+			GtfsStaticBundleWriter.write(rawDirF, dataDirF, fileBase, mSpec);
+		} else {
+			GtfsStaticBundleWriter.deleteLegacyData(dataDirF);
+		}
+	}
+
+	private static void dumpRDSRoutes(
+			@Nullable MSpec mSpec,
+			@NotNull String fileBase,
+			boolean deleteAll,
+			@NotNull File rawDirF
+	) {
 		if (!deleteAll
-				&& (mSpec == null || !mSpec.isValid() || (FeatureFlags.F_PRE_FILLED_DB && dbConnection == null))) {
+				&& (mSpec == null || !mSpec.isValid())) {
 			throw new MTLog.Fatal("Generated data invalid (agencies: %s)!", mSpec);
 		}
 		File file;
 		BufferedWriter ow = null;
-		if (FeatureFlags.F_PRE_FILLED_DB) {
-			FileUtils.deleteIfExist(new File(rawDirF, fileBase + GTFS_RDS_ROUTES)); // migration from src/main/res/raw to data
-		}
-		file = new File(FeatureFlags.F_PRE_FILLED_DB ? dataDirF : rawDirF, fileBase + GTFS_RDS_ROUTES);
+		file = new File(rawDirF, fileBase + GTFS_RDS_ROUTES);
 		FileUtils.deleteIfExist(file); // delete previous
 		if (deleteAll) return;
 		try {
 			ow = new BufferedWriter(new FileWriter(file));
 			MTLog.logPOINT(); // LOG
-			Statement dbStatement = null;
-			String sqlInsert = null;
-			if (FeatureFlags.F_PRE_FILLED_DB) {
-				SQLUtils.setAutoCommit(dbConnection, false); // START TRANSACTION
-				dbStatement = dbConnection.createStatement();
-				sqlInsert = GTFSCommons.getT_ROUTE_SQL_INSERT();
-			}
 			for (MRoute mRoute : mSpec.getRoutes()) {
 				final String routeInsert = mRoute.toFile();
-				if (FeatureFlags.F_PRE_FILLED_DB) {
-					SQLUtils.executeUpdate(
-							dbStatement,
-							String.format(sqlInsert, routeInsert)
-					);
-				}
 				ow.write(routeInsert);
 				ow.write(Constants.NEW_LINE);
-			}
-			if (FeatureFlags.F_PRE_FILLED_DB) {
-				SQLUtils.setAutoCommit(dbConnection, true); // END TRANSACTION == commit()
 			}
 		} catch (Exception ioe) {
 			throw new MTLog.Fatal(ioe, "I/O Error while writing route file!");
@@ -382,47 +368,28 @@ public class MGenerator {
 		}
 	}
 
-	private static void dumpRDSDirections(@Nullable MSpec mSpec,
-										  @NotNull String fileBase,
-										  boolean deleteAll,
-										  @NotNull File dataDirF,
-										  @NotNull File rawDirF,
-										  @Nullable Connection dbConnection) {
+	private static void dumpRDSDirections(
+			@Nullable MSpec mSpec,
+			@NotNull String fileBase,
+			boolean deleteAll,
+			@NotNull File rawDirF
+	) {
 		if (!deleteAll
-				&& (mSpec == null || !mSpec.isValid() || (FeatureFlags.F_PRE_FILLED_DB && dbConnection == null))) {
+				&& (mSpec == null || !mSpec.isValid())) {
 			throw new MTLog.Fatal("Generated data invalid (agencies: %s)!", mSpec);
 		}
 		File file;
 		BufferedWriter ow = null;
-		if (FeatureFlags.F_PRE_FILLED_DB) {
-			FileUtils.deleteIfExist(new File(rawDirF, fileBase + GTFS_RDS_DIRECTIONS)); // migration from src/main/res/raw to data
-		}
-		file = new File(FeatureFlags.F_PRE_FILLED_DB ? dataDirF : rawDirF, fileBase + GTFS_RDS_DIRECTIONS);
+		file = new File(rawDirF, fileBase + GTFS_RDS_DIRECTIONS);
 		FileUtils.deleteIfExist(file); // delete previous
 		if (deleteAll) return;
 		try {
 			ow = new BufferedWriter(new FileWriter(file));
 			MTLog.logPOINT(); // LOG
-			Statement dbStatement = null;
-			String sqlInsert = null;
-			if (FeatureFlags.F_PRE_FILLED_DB) {
-				SQLUtils.setAutoCommit(dbConnection, false); // START TRANSACTION
-				dbStatement = dbConnection.createStatement();
-				sqlInsert = GTFSCommons.getT_DIRECTION_SQL_INSERT();
-			}
 			for (MDirection mDirection : mSpec.getDirections()) {
 				final String tripInsert = mDirection.toFile();
-				if (FeatureFlags.F_PRE_FILLED_DB) {
-					SQLUtils.executeUpdate(
-							dbStatement,
-							String.format(sqlInsert, tripInsert)
-					);
-				}
 				ow.write(tripInsert);
 				ow.write(Constants.NEW_LINE);
-			}
-			if (FeatureFlags.F_PRE_FILLED_DB) {
-				SQLUtils.setAutoCommit(dbConnection, true); // END TRANSACTION == commit()
 			}
 		} catch (Exception ioe) {
 			throw new MTLog.Fatal(ioe, "I/O Error while writing trip file!");
@@ -431,47 +398,28 @@ public class MGenerator {
 		}
 	}
 
-	private static void dumpRDSDirectionStops(@Nullable MSpec mSpec,
-											  @NotNull String fileBase,
-											  boolean deleteAll,
-											  @NotNull File dataDirF,
-											  @NotNull File rawDirF,
-											  @Nullable Connection dbConnection) {
+	private static void dumpRDSDirectionStops(
+			@Nullable MSpec mSpec,
+			@NotNull String fileBase,
+			boolean deleteAll,
+			@NotNull File rawDirF
+	) {
 		if (!deleteAll
-				&& (mSpec == null || !mSpec.isValid() || (FeatureFlags.F_PRE_FILLED_DB && dbConnection == null))) {
+				&& (mSpec == null || !mSpec.isValid())) {
 			throw new MTLog.Fatal("Generated data invalid (agencies: %s)!", mSpec);
 		}
 		File file;
 		BufferedWriter ow = null;
-		if (FeatureFlags.F_PRE_FILLED_DB) {
-			FileUtils.deleteIfExist(new File(rawDirF, fileBase + GTFS_RDS_DIRECTION_STOPS)); // migration from src/main/res/raw to data
-		}
-		file = new File(FeatureFlags.F_PRE_FILLED_DB ? dataDirF : rawDirF, fileBase + GTFS_RDS_DIRECTION_STOPS);
+		file = new File(rawDirF, fileBase + GTFS_RDS_DIRECTION_STOPS);
 		FileUtils.deleteIfExist(file); // delete previous
 		if (deleteAll) return;
 		try {
 			ow = new BufferedWriter(new FileWriter(file));
 			MTLog.logPOINT(); // LOG
-			Statement dbStatement = null;
-			String sqlInsert = null;
-			if (FeatureFlags.F_PRE_FILLED_DB) {
-				SQLUtils.setAutoCommit(dbConnection, false); // START TRANSACTION
-				dbStatement = dbConnection.createStatement();
-				sqlInsert = GTFSCommons.getT_DIRECTION_STOPS_SQL_INSERT();
-			}
 			for (MDirectionStop mDirectionStop : mSpec.getDirectionStops()) {
 				final String tripStopInsert = mDirectionStop.toFile();
-				if (FeatureFlags.F_PRE_FILLED_DB) {
-					SQLUtils.executeUpdate(
-							dbStatement,
-							String.format(sqlInsert, tripStopInsert)
-					);
-				}
 				ow.write(tripStopInsert);
 				ow.write(Constants.NEW_LINE);
-			}
-			if (FeatureFlags.F_PRE_FILLED_DB) {
-				SQLUtils.setAutoCommit(dbConnection, true); // END TRANSACTION == commit()
 			}
 		} catch (Exception ioe) {
 			throw new MTLog.Fatal(ioe, "I/O Error while writing trip stops file!");
@@ -485,33 +433,21 @@ public class MGenerator {
 			@Nullable MSpec mSpec,
 			@NotNull String fileBase,
 			boolean deleteAll,
-			@NotNull File dataDirF,
-			@NotNull File rawDirF,
-			@Nullable Connection dbConnection
+			@NotNull File rawDirF
 	) {
 		if (!deleteAll
-				&& (mSpec == null || !mSpec.isValid() || (FeatureFlags.F_PRE_FILLED_DB && dbConnection == null))) {
+				&& (mSpec == null || !mSpec.isValid())) {
 			throw new MTLog.Fatal("Generated data invalid (agencies: %s)!", mSpec);
 		}
 		File file;
 		boolean empty;
-		if (FeatureFlags.F_PRE_FILLED_DB) {
-			FileUtils.deleteIfExist(new File(rawDirF, fileBase + GTFS_RDS_TRIPS)); // migration from src/main/res/raw to data
-		}
-		file = new File(FeatureFlags.F_PRE_FILLED_DB ? dataDirF : rawDirF, fileBase + GTFS_RDS_TRIPS);
+		file = new File(rawDirF, fileBase + GTFS_RDS_TRIPS);
 		FileUtils.deleteIfExist(file); // delete previous
 		if (!FeatureFlags.F_EXPORT_TRIP_ID) return;
 		if (deleteAll) return;
 		try (BufferedWriter ow = new BufferedWriter(new FileWriter(file))) {
 			empty = true;
 			MTLog.logPOINT(); // LOG
-			Statement dbStatement = null;
-			String sqlInsert = null;
-			if (FeatureFlags.F_PRE_FILLED_DB) {
-				SQLUtils.setAutoCommit(dbConnection, false); // START TRANSACTION
-				dbStatement = dbConnection.createStatement();
-				sqlInsert = GTFSCommons.getT_TRIP_SQL_INSERT();
-			}
 			MTrip lastTrip = null;
 			for (MTrip mTrip : mSpec.getTrips()) {
 				if (!mTrip.isSameRouteDirectionService(lastTrip)) {
@@ -523,12 +459,6 @@ public class MGenerator {
 					ow.write(SQLUtils.COLUMN_SEPARATOR);
 				}
 				final String tripInsert = mTrip.toFile(gAgencyTools, lastTrip);
-				if (FeatureFlags.F_PRE_FILLED_DB) {
-					SQLUtils.executeUpdate(
-							dbStatement,
-							String.format(sqlInsert, tripInsert)
-					);
-				}
 				ow.write(tripInsert);
 				empty = false;
 				lastTrip = mTrip;
@@ -538,52 +468,33 @@ public class MGenerator {
 			} else {
 				ow.write(Constants.NEW_LINE); // GIT convention for easier diff (ELSE unchanged line might appear as changed when not)
 			}
-			if (FeatureFlags.F_PRE_FILLED_DB) {
-				SQLUtils.setAutoCommit(dbConnection, true); // END TRANSACTION == commit()
-			}
 		} catch (Exception ioe) {
 			throw new MTLog.Fatal(ioe, "I/O Error while writing trip stops file!");
 		}
 	}
 
 	@NotNull
-	private static Pair<Pair<Double, Double>, Pair<Double, Double>> dumpRDSStops(@Nullable MSpec mSpec,
-																				 @NotNull String fileBase,
-																				 boolean deleteAll,
-																				 @NotNull File dataDirF,
-																				 @NotNull File rawDirF,
-																				 Connection dbConnection) {
+	private static Pair<Pair<Double, Double>, Pair<Double, Double>> dumpRDSStops(
+			@Nullable MSpec mSpec,
+			@NotNull String fileBase,
+			boolean deleteAll,
+			@NotNull File rawDirF
+	) {
 		if (!deleteAll && (mSpec == null || !mSpec.isValid())) {
 			throw new MTLog.Fatal("Generated data invalid (agencies: %s)!", mSpec);
 		}
 		File file;
 		BufferedWriter ow = null;
 		Pair<Pair<Double, Double>, Pair<Double, Double>> minMaxLatLng = new Pair<>(new Pair<>(null, null), new Pair<>(null, null));
-		if (FeatureFlags.F_PRE_FILLED_DB) {
-			FileUtils.deleteIfExist(new File(rawDirF, fileBase + GTFS_RDS_STOPS)); // migration from src/main/res/raw to data
-		}
-		file = new File(FeatureFlags.F_PRE_FILLED_DB ? dataDirF : rawDirF, fileBase + GTFS_RDS_STOPS);
+		file = new File(rawDirF, fileBase + GTFS_RDS_STOPS);
 		FileUtils.deleteIfExist(file); // delete previous
 		if (deleteAll) return minMaxLatLng;
 		try {
 			ow = new BufferedWriter(new FileWriter(file));
 			MTLog.logPOINT(); // LOG
 			Double minLat = null, maxLat = null, minLng = null, maxLng = null;
-			Statement dbStatement = null;
-			String sqlInsert = null;
-			if (FeatureFlags.F_PRE_FILLED_DB) {
-				SQLUtils.setAutoCommit(dbConnection, false); // START TRANSACTION
-				dbStatement = dbConnection.createStatement();
-				sqlInsert = GTFSCommons.getT_STOP_SQL_INSERT();
-			}
 			for (MStop mStop : mSpec.getStops()) {
 				final String stopInsert = mStop.toFile();
-				if (FeatureFlags.F_PRE_FILLED_DB) {
-					SQLUtils.executeUpdate(
-							dbStatement,
-							String.format(sqlInsert, stopInsert)
-					);
-				}
 				ow.write(stopInsert);
 				ow.write(Constants.NEW_LINE);
 				if (mStop.hasLat()) {
@@ -603,9 +514,6 @@ public class MGenerator {
 					}
 				}
 			}
-			if (FeatureFlags.F_PRE_FILLED_DB) {
-				SQLUtils.setAutoCommit(dbConnection, true); // END TRANSACTION == commit()
-			}
 			minMaxLatLng = new Pair<>(new Pair<>(minLat, minLng), new Pair<>(maxLat, maxLng));
 		} catch (Exception ioe) {
 			throw new MTLog.Fatal(ioe, "I/O Error while writing stop file!");
@@ -619,42 +527,22 @@ public class MGenerator {
 			@Nullable MSpec mSpec,
 			@NotNull String fileBase,
 			boolean deleteAll,
-			@NotNull File dataDirF,
-			@NotNull File rawDirF,
-			@Nullable Connection dbConnection) {
+			@NotNull File rawDirF
+	) {
 		if (!deleteAll
-				&& (mSpec == null || !mSpec.isValid() || (FeatureFlags.F_PRE_FILLED_DB && dbConnection == null))) {
+				&& (mSpec == null || !mSpec.isValid())) {
 			throw new MTLog.Fatal("Generated data invalid (agencies: %s)!", mSpec);
 		}
-		if (FeatureFlags.F_PRE_FILLED_DB) {
-			FileUtils.deleteIfExist(new File(rawDirF, fileBase + GTFS_SCHEDULE_TRIP_IDS)); // migration from src/main/res/raw to data
-		}
-		final File file = new File(FeatureFlags.F_PRE_FILLED_DB ? dataDirF : rawDirF, fileBase + GTFS_SCHEDULE_TRIP_IDS);
+		final File file = new File(rawDirF, fileBase + GTFS_SCHEDULE_TRIP_IDS);
 		FileUtils.deleteIfExist(file); // delete previous
 		if (!FeatureFlags.F_EXPORT_TRIP_ID_INTS) return;
 		if (deleteAll) return;
 		try (BufferedWriter ow = new BufferedWriter(new FileWriter(file))) {
 			MTLog.logPOINT(); // LOG
-			Statement dbStatement = null;
-			String sqlInsert = null;
-			if (FeatureFlags.F_PRE_FILLED_DB) {
-				SQLUtils.setAutoCommit(dbConnection, false); // START TRANSACTION
-				dbStatement = dbConnection.createStatement();
-				sqlInsert = GTFSCommons.getT_TRIP_IDS_SQL_INSERT();
-			}
 			for (MTripId mTripId : MTripIds.getAllSorted()) {
 				final String tripIdsInsert = mTripId.toFile();
-				if (FeatureFlags.F_PRE_FILLED_DB) {
-					SQLUtils.executeUpdate(
-							dbStatement,
-							String.format(sqlInsert, tripIdsInsert)
-					);
-				}
 				ow.write(tripIdsInsert);
 				ow.write(Constants.NEW_LINE);
-			}
-			if (FeatureFlags.F_PRE_FILLED_DB) {
-				SQLUtils.setAutoCommit(dbConnection, true); // END TRANSACTION == commit()
 			}
 		} catch (Exception ioe) {
 			throw new MTLog.Fatal(ioe, "I/O Error while writing trip IDs file!");
@@ -665,42 +553,22 @@ public class MGenerator {
 			@Nullable MSpec mSpec,
 			@NotNull String fileBase,
 			boolean deleteAll,
-			@NotNull File dataDirF,
-			@NotNull File rawDirF,
-			@Nullable Connection dbConnection) {
+			@NotNull File rawDirF
+	) {
 		if (!deleteAll
-				&& (mSpec == null || !mSpec.isValid() || (FeatureFlags.F_PRE_FILLED_DB && dbConnection == null))) {
+				&& (mSpec == null || !mSpec.isValid())) {
 			throw new MTLog.Fatal("Generated data invalid (agencies: %s)!", mSpec);
 		}
-		if (FeatureFlags.F_PRE_FILLED_DB) {
-			FileUtils.deleteIfExist(new File(rawDirF, fileBase + GTFS_SCHEDULE_SERVICE_IDS)); // migration from src/main/res/raw to data
-		}
-		final File file = new File(FeatureFlags.F_PRE_FILLED_DB ? dataDirF : rawDirF, fileBase + GTFS_SCHEDULE_SERVICE_IDS);
+		final File file = new File(rawDirF, fileBase + GTFS_SCHEDULE_SERVICE_IDS);
 		FileUtils.deleteIfExist(file); // delete previous
 		if (!FeatureFlags.F_EXPORT_SERVICE_ID_INTS) return;
 		if (deleteAll) return;
 		try (BufferedWriter ow = new BufferedWriter(new FileWriter(file))) {
 			MTLog.logPOINT(); // LOG
-			Statement dbStatement = null;
-			String sqlInsert = null;
-			if (FeatureFlags.F_PRE_FILLED_DB) {
-				SQLUtils.setAutoCommit(dbConnection, false); // START TRANSACTION
-				dbStatement = dbConnection.createStatement();
-				sqlInsert = GTFSCommons.getT_SERVICE_IDS_SQL_INSERT();
-			}
 			for (MServiceId mServiceId : MServiceIds.getAll()) {
 				final String serviceIdsInsert = mServiceId.toFile();
-				if (FeatureFlags.F_PRE_FILLED_DB) {
-					SQLUtils.executeUpdate(
-							dbStatement,
-							String.format(sqlInsert, serviceIdsInsert)
-					);
-				}
 				ow.write(serviceIdsInsert);
 				ow.write(Constants.NEW_LINE);
-			}
-			if (FeatureFlags.F_PRE_FILLED_DB) {
-				SQLUtils.setAutoCommit(dbConnection, true); // END TRANSACTION == commit()
 			}
 		} catch (Exception ioe) {
 			throw new MTLog.Fatal(ioe, "I/O Error while writing service IDs file!");
@@ -711,42 +579,22 @@ public class MGenerator {
 			@Nullable MSpec mSpec,
 			@NotNull String fileBase,
 			boolean deleteAll,
-			@NotNull File dataDirF,
-			@NotNull File rawDirF,
-			@Nullable Connection dbConnection) {
+			@NotNull File rawDirF
+	) {
 		if (!deleteAll
-				&& (mSpec == null || !mSpec.isValid() || (FeatureFlags.F_PRE_FILLED_DB && dbConnection == null))) {
+				&& (mSpec == null || !mSpec.isValid())) {
 			throw new MTLog.Fatal("Generated data invalid (agencies: %s)!", mSpec);
 		}
-		if (FeatureFlags.F_PRE_FILLED_DB) {
-			FileUtils.deleteIfExist(new File(rawDirF, fileBase + GTFS_STRINGS)); // migration from src/main/res/raw to data
-		}
-		final File file = new File(FeatureFlags.F_PRE_FILLED_DB ? dataDirF : rawDirF, fileBase + GTFS_STRINGS);
+		final File file = new File(rawDirF, fileBase + GTFS_STRINGS);
 		FileUtils.deleteIfExist(file); // delete previous
 		if (!FeatureFlags.F_EXPORT_STRINGS && !FeatureFlags.F_EXPORT_SCHEDULE_STRINGS) return;
 		if (deleteAll) return;
 		try (BufferedWriter ow = new BufferedWriter(new FileWriter(file))) {
 			MTLog.logPOINT(); // LOG
-			Statement dbStatement = null;
-			String sqlInsert = null;
-			if (FeatureFlags.F_PRE_FILLED_DB) {
-				SQLUtils.setAutoCommit(dbConnection, false); // START TRANSACTION
-				dbStatement = dbConnection.createStatement();
-				sqlInsert = GTFSCommons.getT_STRINGS_SQL_INSERT();
-			}
 			for (MString mString : MStrings.getAll()) {
 				final String stringInsert = mString.toFile();
-				if (FeatureFlags.F_PRE_FILLED_DB) {
-					SQLUtils.executeUpdate(
-							dbStatement,
-							String.format(sqlInsert, stringInsert)
-					);
-				}
 				ow.write(stringInsert);
 				ow.write(Constants.NEW_LINE);
-			}
-			if (FeatureFlags.F_PRE_FILLED_DB) {
-				SQLUtils.setAutoCommit(dbConnection, true); // END TRANSACTION == commit()
 			}
 		} catch (Exception ioe) {
 			throw new MTLog.Fatal(ioe, "I/O Error while writing strings file!");
@@ -754,22 +602,19 @@ public class MGenerator {
 	}
 
 	@NotNull
-	private static Pair<Integer, Integer> dumpScheduleServiceDates(@NotNull GAgencyTools gAgencyTools,
-																   @Nullable MSpec mSpec,
-																   @NotNull String fileBase,
-																   boolean deleteAll,
-																   @NotNull File dataDirF,
-																   @NotNull File rawDirF,
-																   @Nullable Connection dbConnection) {
+	private static Pair<Integer, Integer> dumpScheduleServiceDates(
+			@NotNull GAgencyTools gAgencyTools,
+			@Nullable MSpec mSpec,
+			@NotNull String fileBase,
+			boolean deleteAll,
+			@NotNull File rawDirF
+	) {
 		if (!deleteAll
-				&& (mSpec == null || !mSpec.isValid() || (FeatureFlags.F_PRE_FILLED_DB && dbConnection == null))) {
+				&& (mSpec == null || !mSpec.isValid())) {
 			throw new MTLog.Fatal("Generated data invalid (agencies: %s)!", mSpec);
 		}
 		Pair<Integer, Integer> minMaxDates = new Pair<>(null, null);
-		if (FeatureFlags.F_PRE_FILLED_DB) {
-			FileUtils.deleteIfExist(new File(rawDirF, fileBase + GTFS_SCHEDULE_SERVICE_DATES)); // migration from src/main/res/raw to data
-		}
-		final File file = new File(FeatureFlags.F_PRE_FILLED_DB ? dataDirF : rawDirF, fileBase + GTFS_SCHEDULE_SERVICE_DATES);
+		final File file = new File(rawDirF, fileBase + GTFS_SCHEDULE_SERVICE_DATES);
 		boolean empty;
 		FileUtils.deleteIfExist(file); // delete previous
 		if (deleteAll) return minMaxDates;
@@ -777,13 +622,6 @@ public class MGenerator {
 			empty = true;
 			MTLog.logPOINT(); // LOG
 			Integer minDate = null, maxDate = null;
-			Statement dbStatement = null;
-			String sqlInsert = null;
-			if (FeatureFlags.F_PRE_FILLED_DB) {
-				SQLUtils.setAutoCommit(dbConnection, false); // START TRANSACTION
-				dbStatement = dbConnection.createStatement();
-				sqlInsert = GTFSCommons.getT_SERVICE_DATES_SQL_INSERT();
-			}
 			MServiceDate lastServiceDate = null;
 			for (MServiceDate mServiceDate : mSpec.getServiceDates()) {
 				if (!FeatureFlags.F_EXPORT_FLATTEN_SERVICE_DATES || !mServiceDate.isSameServiceId(lastServiceDate)) {
@@ -795,12 +633,6 @@ public class MGenerator {
 					ow.write(SQLUtils.COLUMN_SEPARATOR);
 				}
 				final String serviceDatesInsert = mServiceDate.toFile(gAgencyTools, lastServiceDate);
-				if (FeatureFlags.F_PRE_FILLED_DB) {
-					SQLUtils.executeUpdate(
-							dbStatement,
-							String.format(sqlInsert, serviceDatesInsert)
-					);
-				}
 				ow.write(serviceDatesInsert);
 				empty = false;
 				if (minDate == null || minDate > mServiceDate.getCalendarDate()) {
@@ -817,9 +649,6 @@ public class MGenerator {
 				FileUtils.delete(file);
 			} else {
 				ow.write(Constants.NEW_LINE); // GIT convention for easier diff (ELSE unchanged line might appear as changed when not)
-			}
-			if (FeatureFlags.F_PRE_FILLED_DB) {
-				SQLUtils.setAutoCommit(dbConnection, true); // END TRANSACTION == commit()
 			}
 			minMaxDates = new Pair<>(minDate, maxDate);
 		} catch (Exception ioe) {
