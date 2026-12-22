@@ -179,7 +179,8 @@ data class GRoute(
                 ?: throw MTLog.Fatal("Invalid GRoute.$AGENCY_ID from $line!"),
             routeId = line[ROUTE_ID]?.trim()?.let { agencyTools?.cleanRouteOriginalId(it) ?: it }
                 ?: throw MTLog.Fatal("Invalid GRoute.$ROUTE_ID from $line!"),
-            originalRouteId = line[ROUTE_ID] ?: throw MTLog.Fatal("Invalid GRoute.$ROUTE_ID from $line!"),
+            originalRouteId = line[ROUTE_ID]
+                ?: throw MTLog.Fatal("Invalid GRoute.$ROUTE_ID from $line!"),
             routeShortName = line[ROUTE_SHORT_NAME]?.trim()
                 ?.let { rsn -> rsn.takeIf { it.isNotEmpty() }?.let { agencyTools?.cleanRouteShortName(it) } ?: rsn }
                 ?.takeUnless { agencyTools?.useRouteIdForRouteShortName() == true }

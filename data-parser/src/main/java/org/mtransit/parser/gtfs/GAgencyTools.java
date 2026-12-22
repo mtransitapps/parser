@@ -132,6 +132,8 @@ public interface GAgencyTools {
 
 	boolean useRouteIdForRouteShortName();
 
+	boolean overrideRouteIdWithRouteShortName();
+
 	@Nullable
 	String getRouteIdCleanupRegex();
 
@@ -351,6 +353,8 @@ public interface GAgencyTools {
 	String cleanStopOriginalId(@NotNull String gStopIdString);
 
 	void forgetOriginalStopId(@NotNull String gStopOriginalId);
+
+	boolean overrideStopIdWithStopCode();
 
 	// CALENDAR
 	boolean excludeCalendar(@NotNull GCalendar gCalendar);

@@ -29,6 +29,8 @@ data class AgencyConfig(
     val originalRouteTypeId: Int = targetRouteTypeId, // OPTIONAL (default to target route type ID)
     @SerialName("extended_target_route_type_id")
     val extendedTargetRouteTypeId: Int? = null, // OPTIONAL
+    @SerialName("other_known_route_type_ids")
+    val otherKnownRouteTypeIds: List<Int> = emptyList(), // OPTIONAL (other handled route type IDs in other agency modules)
     @SerialName("agency_default_language")
     val agencyDefaultLanguage: String? = null, // optional (if not provided in agency.txt)
     @SerialName("additional_languages")

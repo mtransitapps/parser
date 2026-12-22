@@ -293,7 +293,7 @@ public class MGenerator {
 			DumpDbUtils.init(dbConnection); // create tables (clean)
 		}
 		// ROUTES
-		dumpRDSRoutes(mSpec, fileBase, deleteAll, dataDirF, rawDirF, dbConnection);
+		dumpRDSRoutes(gAgencyTools, mSpec, fileBase, deleteAll, dataDirF, rawDirF, dbConnection);
 		// DIRECTIONS
 		dumpRDSDirections(mSpec, fileBase, deleteAll, dataDirF, rawDirF, dbConnection);
 		// DIRECTION STOPS
@@ -301,7 +301,7 @@ public class MGenerator {
 		// TRIPS
 		dumpRDSTrips(gAgencyTools, mSpec, fileBase, deleteAll, dataDirF, rawDirF, dbConnection); // after ROUTE & DIRECTION (FK)
 		// STOPS
-		Pair<Pair<Double, Double>, Pair<Double, Double>> minMaxLatLng = dumpRDSStops(mSpec, fileBase, deleteAll, dataDirF, rawDirF, dbConnection);
+		Pair<Pair<Double, Double>, Pair<Double, Double>> minMaxLatLng = dumpRDSStops(gAgencyTools, mSpec, fileBase, deleteAll, dataDirF, rawDirF, dbConnection);
 		// SCHEDULE SERVICE DATES
 		final Pair<Integer, Integer> minMaxDates = dumpScheduleServiceDates(gAgencyTools, mSpec, fileBase, deleteAll, dataDirF, rawDirF, dbConnection);
 		// SCHEDULE STOPS
@@ -333,12 +333,15 @@ public class MGenerator {
 		DBUtils.printStats();
 	}
 
-	private static void dumpRDSRoutes(@Nullable MSpec mSpec,
-									  @NotNull String fileBase,
-									  boolean deleteAll,
-									  @NotNull File dataDirF,
-									  @NotNull File rawDirF,
-									  @Nullable Connection dbConnection) {
+	private static void dumpRDSRoutes(
+			@NotNull GAgencyTools gAgencyTools,
+			@Nullable MSpec mSpec,
+			@NotNull String fileBase,
+			boolean deleteAll,
+			@NotNull File dataDirF,
+			@NotNull File rawDirF,
+			@Nullable Connection dbConnection
+	) {
 		if (!deleteAll
 				&& (mSpec == null || !mSpec.isValid() || (FeatureFlags.F_PRE_FILLED_DB && dbConnection == null))) {
 			throw new MTLog.Fatal("Generated data invalid (agencies: %s)!", mSpec);
@@ -362,7 +365,7 @@ public class MGenerator {
 				sqlInsert = GTFSCommons.getT_ROUTE_SQL_INSERT();
 			}
 			for (MRoute mRoute : mSpec.getRoutes()) {
-				final String routeInsert = mRoute.toFile();
+				final String routeInsert = mRoute.toFile(gAgencyTools);
 				if (FeatureFlags.F_PRE_FILLED_DB) {
 					SQLUtils.executeUpdate(
 							dbStatement,
@@ -547,12 +550,15 @@ public class MGenerator {
 	}
 
 	@NotNull
-	private static Pair<Pair<Double, Double>, Pair<Double, Double>> dumpRDSStops(@Nullable MSpec mSpec,
-																				 @NotNull String fileBase,
-																				 boolean deleteAll,
-																				 @NotNull File dataDirF,
-																				 @NotNull File rawDirF,
-																				 Connection dbConnection) {
+	private static Pair<Pair<Double, Double>, Pair<Double, Double>> dumpRDSStops(
+			@NotNull GAgencyTools gAgencyTools,
+			@Nullable MSpec mSpec,
+			@NotNull String fileBase,
+			boolean deleteAll,
+			@NotNull File dataDirF,
+			@NotNull File rawDirF,
+			Connection dbConnection
+	) {
 		if (!deleteAll && (mSpec == null || !mSpec.isValid())) {
 			throw new MTLog.Fatal("Generated data invalid (agencies: %s)!", mSpec);
 		}
@@ -577,7 +583,7 @@ public class MGenerator {
 				sqlInsert = GTFSCommons.getT_STOP_SQL_INSERT();
 			}
 			for (MStop mStop : mSpec.getStops()) {
-				final String stopInsert = mStop.toFile();
+				final String stopInsert = mStop.toFile(gAgencyTools);
 				if (FeatureFlags.F_PRE_FILLED_DB) {
 					SQLUtils.executeUpdate(
 							dbStatement,

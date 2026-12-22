@@ -3,6 +3,7 @@ package org.mtransit.parser.mt.data
 import org.mtransit.commons.FeatureFlags
 import org.mtransit.commons.GTFSCommons
 import org.mtransit.commons.sql.SQLUtils
+import org.mtransit.parser.MTLog
 import org.mtransit.parser.db.SQLUtils.quotesEscape
 import org.mtransit.parser.db.SQLUtils.quotesEscapeId
 import org.mtransit.parser.gtfs.GAgencyTools
@@ -44,14 +45,20 @@ data class MStop(
 
     fun hasLng() = lng != 0.0
 
-    fun toFile() = buildList {
+    fun toFile(gAgencyTools: GAgencyTools) = buildList {
         add(id.toString()) // ID
         add(code.quotesEscape()) // code
         add(name.toStringIds(FeatureFlags.F_EXPORT_STRINGS).quotesEscape()) // name
         add(MDataChangedManager.avoidLatLngChanged(lat)) // latitude
         add(MDataChangedManager.avoidLatLngChanged(lng)) // longitude
         add(accessible.toString())
-        add(originalIdHash.toString()) // original ID hash
+        if (gAgencyTools.overrideStopIdWithStopCode()) {
+            val codeHash = code.takeIf { it.isNotEmpty() }?.let { GTFSCommons.stringIdToHash(it) }
+                ?: throw MTLog.Fatal("Cannot override stop ID with no stop code! (${this@MStop})")
+            add(codeHash.toString()) // original ID hash
+        } else {
+            add(originalIdHash.toString()) // original ID hash
+        }
         if (FeatureFlags.F_EXPORT_STOP_TIMEZONE_ID) {
             add(timeZoneId.orEmpty().quotesEscapeId()) // time zone ID (can contain "_")
         }
