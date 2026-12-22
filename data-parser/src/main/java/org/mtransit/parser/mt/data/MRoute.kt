@@ -42,7 +42,7 @@ data class MRoute(
         add(longName.toStringIds(FeatureFlags.F_EXPORT_STRINGS).quotesEscape()) // long name
         add((color?.uppercase().orEmpty()).quotes()) // color
         if (agencyTools.overrideRouteIdWithRouteShortName()) {
-            val shortNameHash = shortName?.let { GTFSCommons.stringIdToHash(it) }
+            val shortNameHash = shortName?.takeIf { it.isNotEmpty() }?.let { GTFSCommons.stringIdToHash(it) }
                 ?: throw MTLog.Fatal("Cannot override route ID with no route short name! (${this@MRoute})")
             add(shortNameHash.toString()) // original ID hash
         } else {

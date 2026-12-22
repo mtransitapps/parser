@@ -874,7 +874,7 @@ public class DefaultAgencyTools implements GAgencyTools {
 		}
 		if (!GRouteType.isSameType(getOriginalAgencyRouteType(), gRoute.getRouteType())) {
 			if (!getAgencyOtherKnownRouteTypeIds().contains(gRoute.getRouteType())) {
-				throw new MTLog.Fatal("ERROR: unexpected other route type '%s'! (unkown/unhandled)", gRoute.getRouteType());
+				throw new MTLog.Fatal("ERROR: unexpected other route type '%s'! (unknown/unhandled)", gRoute.getRouteType());
 			}
 			MTLog.logDebug("Route excluded because of different type: %s != %s (%s)", getOriginalAgencyRouteType(), gRoute.getRouteType(), gRoute.toStringShort());
 			return EXCLUDE;
