@@ -400,6 +400,14 @@ public class DefaultAgencyTools implements GAgencyTools {
 	}
 
 	@NotNull
+	public List<Integer> getAgencyOtherKnownRouteTypeIds() {
+		if (Configs.getAgencyConfig() != null) {
+			return Configs.getAgencyConfig().getOtherKnownRouteTypeIds();
+		}
+		return Collections.emptyList();
+	}
+
+	@NotNull
 	@Override
 	public Integer getOriginalAgencyRouteType() {
 		if (Configs.getAgencyConfig() != null) {
@@ -611,6 +619,11 @@ public class DefaultAgencyTools implements GAgencyTools {
 	@Override
 	public boolean useRouteIdForRouteShortName() {
 		return Configs.getRouteConfig().getUseRouteIdForRouteShortName();
+	}
+
+	@Override
+	public boolean overrideRouteIdWithRouteShortName() {
+		return Configs.getRouteConfig().getOverrideRouteIdWithRouteShortName();
 	}
 
 	@Nullable
@@ -860,6 +873,9 @@ public class DefaultAgencyTools implements GAgencyTools {
 			throw new MTLog.Fatal("ERROR: unexpected route type '%s'!", gRoute.getRouteType());
 		}
 		if (!GRouteType.isSameType(getOriginalAgencyRouteType(), gRoute.getRouteType())) {
+			if (!getAgencyOtherKnownRouteTypeIds().contains(gRoute.getRouteType())) {
+				throw new MTLog.Fatal("ERROR: unexpected other route type '%s'! (unknown/unhandled)", gRoute.getRouteType());
+			}
 			MTLog.logDebug("Route excluded because of different type: %s != %s (%s)", getOriginalAgencyRouteType(), gRoute.getRouteType(), gRoute.toStringShort());
 			return EXCLUDE;
 		}
@@ -1574,6 +1590,11 @@ public class DefaultAgencyTools implements GAgencyTools {
 	@Override
 	public void forgetOriginalStopId(@NotNull String gStopOriginalId) {
 		this.stopIdToCleanupStopId.remove(gStopOriginalId);
+	}
+
+	@Override
+	public boolean overrideStopIdWithStopCode() {
+		return Configs.getRouteConfig().getOverrideStopIdWithStopCode();
 	}
 
 	@Override

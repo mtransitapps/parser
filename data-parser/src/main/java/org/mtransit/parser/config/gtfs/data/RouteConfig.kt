@@ -29,6 +29,8 @@ data class RouteConfig(
     val useRouteShortNameForRouteId: Boolean = false, // OPT-IN feature
     @SerialName("use_route_id_for_route_short_name")
     val useRouteIdForRouteShortName: Boolean = false, // OPT-IN feature
+    @SerialName("override_route_id_with_route_short_name")
+    val overrideRouteIdWithRouteShortName: Boolean = false,
     @SerialName("route_short_name_to_route_id_configs")
     val routeShortNameToRouteIdConfigs: List<RouteShortNameToRouteIdConfig> = emptyList(),
     @SerialName("route_id_next_char_configs")
@@ -142,6 +144,8 @@ data class RouteConfig(
     val stopIdPreviousCharConfigs: List<IdCharToIdPartConfig> = emptyList(),
     @SerialName("stop_original_id_to_stop_id_configs")
     val stopOriginalIdToStopIdConfigs: List<StopOriginalIdToStopIdConfig> = emptyList(),
+    @SerialName("override_stop_id_with_stop_code")
+    val overrideStopIdWithStopCode: Boolean = false,
     @SerialName("stop_code_cleaners")
     val stopCodeCleaners: List<Cleaner> = emptyList(),
     @SerialName("stop_code_prepend_if_missing")
