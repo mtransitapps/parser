@@ -390,10 +390,10 @@ public class GenerateMObjectsTask implements Callable<MSpec> {
 			for (MDirection mDirection : mDirections.values()) {
 				if (mDirection.getHeadsignType() == MDirection.HEADSIGN_TYPE_STRING //
 						&& StringUtils.isEmpty(mDirection.getHeadsignValue())) {
-					MTLog.log("%s: Direction headsign string '%s' non descriptive! (%s)", this.routeId, mDirection.getHeadsignValue(), mDirection);
+					MTLog.log("%s: Direction headsign string '%s' empty! (%s)", this.routeId, mDirection.getHeadsignValue(), mDirection);
 					MTLog.log("%s: %s", this.routeId, mDirectionHeadsignStrings);
 					MTLog.log("%s: %s", this.routeId, mDirections);
-					throw new MTLog.Fatal("ERROR: Non descriptive direction headsigns!");
+					throw new MTLog.Fatal("ERROR: Empty direction headsigns not allowed!");
 				}
 			}
 		}
